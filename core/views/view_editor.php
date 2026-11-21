@@ -1,6 +1,11 @@
 <?php partial('_head', ['title' => 'Views', 'bodyClass' => 'admin views']) ?>
 <div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak>
-  <aside class="side">
+  <aside class="side" :class="{collapsed: !sideOpen}">
+    <div class="side-head">
+      <span>Views</span>
+      <button type="button" class="side-toggle" @click="sideOpen = !sideOpen" aria-label="Toggle view panel">‹</button>
+    </div>
+    <div x-show="sideOpen">
     <label>View
       <select @change="open($event.target.value)">
         <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
@@ -50,6 +55,7 @@
     <ul class="list">
       <template x-for="b in backups" :key="b.file"><li><small x-text="b.time"></small> <button type="button" class="link" @click="restore(b.file)">restore</button></li></template>
     </ul>
+    </div>
   </aside>
 
   <section class="main">
@@ -61,7 +67,9 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <button type="button" class="primary" @click="save()">Save view</button>
-      <button type="button" @click="openModal(tags.find(t => Object.keys(t.attrs||{}).some(a => rules[a])) || tags[0])">Edit values</button>
+      <select x-model="name" @change="open(name)">
+        <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
+      </select>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>

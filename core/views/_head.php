@@ -39,6 +39,5 @@
 </aside>
 <div class="main-content" id="mainContent">
   <div class="main-toolbar">
-    <button class="sidebar-toggle outside" id="sidebarToggle" type="button" aria-label="Toggle sidebar"><span id="sidebarToggleIcon">◀</span></button>
     <button class="mobile-toggle" id="mobileToggle" type="button">☰ Menu</button>
   </div>
