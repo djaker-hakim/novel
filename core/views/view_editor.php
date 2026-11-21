@@ -1,9 +1,32 @@
 <?php partial('_head', ['title' => 'Views', 'bodyClass' => 'admin views']) ?>
 <div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak>
+  <section class="main">
+    <div class="bar">
+      <select x-model="name" @change="open(name)">
+        <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
+      </select>
+      <div class="sizes">
+        <button type="button" @click="setW(375)">375</button>
+        <button type="button" @click="setW(768)">768</button>
+        <button type="button" @click="setW('full')">Full</button>
+        <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
+      </div>
+      <button type="button" class="primary" @click="save()">Save view</button>
+    </div>
+    <p class="msg" x-show="msg" x-text="msg"></p>
+    <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
+    <div class="preview-only">
+      <div class="frame-wrap">
+        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
+        <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
+      </div>
+    </div>
+  </section>
+
   <aside class="side" :class="{collapsed: !sideOpen}">
     <div class="side-head">
       <span>Views</span>
-      <button type="button" class="side-toggle" @click="sideOpen = !sideOpen" aria-label="Toggle view panel">‹</button>
+      <button type="button" class="side-toggle" @click="sideOpen = !sideOpen" aria-label="Toggle view panel">›</button>
     </div>
     <div x-show="sideOpen">
     <label>View
@@ -57,29 +80,6 @@
     </ul>
     </div>
   </aside>
-
-  <section class="main">
-    <div class="bar">
-      <div class="sizes">
-        <button type="button" @click="setW(375)">375</button>
-        <button type="button" @click="setW(768)">768</button>
-        <button type="button" @click="setW('full')">Full</button>
-        <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
-      </div>
-      <button type="button" class="primary" @click="save()">Save view</button>
-      <select x-model="name" @change="open(name)">
-        <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
-      </select>
-    </div>
-    <p class="msg" x-show="msg" x-text="msg"></p>
-    <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
-    <div class="preview-only">
-      <div class="frame-wrap">
-        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
-        <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
-      </div>
-    </div>
-  </section>
 
   <div class="modal" x-show="modalOpen" @keydown.escape.window="modalOpen = false" x-cloak>
     <div class="box">
