@@ -12,7 +12,7 @@
       <h4>Element &lt;<span x-text="picked ? picked.name : ''"></span>&gt;</h4>
       <ul class="list">
         <template x-for="[k, v] in attrList()" :key="k">
-          <li><code x-text="k + '="' + v + '"'"></code> <button type="button" class="link" @click="removeAttr(k)">remove</button></li>
+          <li><code x-text="k + '=&quot;' + v + '&quot;'"></code> <button type="button" class="link" @click="removeAttr(k)">remove</button></li>
         </template>
       </ul>
       <template x-if="addable().length">
@@ -45,12 +45,6 @@
       </template>
     </ul>
 
-    <h4>Insert</h4>
-    <div class="chips">
-      <template x-for="v in vars" :key="v"><button type="button" @click="insertVar(v)" x-text="'$' + v"></button></template>
-      <button type="button" @click="wrapT()">Wrap selection in __()</button>
-    </div>
-
     <h4>Backups</h4>
     <ul class="list">
       <template x-for="b in backups" :key="b.file"><li><small x-text="b.time"></small> <button type="button" class="link" @click="restore(b.file)">restore</button></li></template>
@@ -59,10 +53,6 @@
 
   <section class="main">
     <div class="bar">
-      <div class="tabs">
-        <button type="button" :class="{on: tab === 'code'}" @click="tab = 'code'">Code</button>
-        <button type="button" :class="{on: tab === 'preview'}" @click="tab = 'preview'">Preview</button>
-      </div>
       <div class="sizes">
         <button type="button" @click="setW(375)">375</button>
         <button type="button" @click="setW(768)">768</button>
@@ -73,15 +63,10 @@
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
-    <div class="split" :class="'tab-' + tab">
-      <div class="pane code">
-        <textarea x-ref="code" x-model="source" @input="schedule()" spellcheck="false"></textarea>
-      </div>
-      <div class="pane prev">
-        <div class="frame-wrap">
-          <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
-          <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
-        </div>
+    <div class="preview-only">
+      <div class="frame-wrap">
+        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
+        <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
       </div>
     </div>
   </section>
