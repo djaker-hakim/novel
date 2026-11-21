@@ -66,10 +66,14 @@
         </label>
         <p class="hint">Use <code>:name</code> for values the code fills in. Renaming a key here changes this language file only: update the views too.</p>
 
-        <div x-show="form.kind !== 'image'">
+        <div x-show="form.kind !== 'image' && form.kind !== 'link'">
           <label class="inline"><input type="checkbox" :checked="rich" @change="toggleRich()"> Rich text</label>
           <textarea x-show="!rich" x-model="form.value" rows="5"></textarea>
           <div x-show="rich" x-ref="quill" class="quill"></div>
+        </div>
+
+        <div x-show="form.kind === 'link'" class="linkfield">
+          <label>URL <input type="url" x-model="form.value" placeholder="/contact or https://..."></label>
         </div>
 
         <div x-show="form.kind === 'image'" class="imgfield">

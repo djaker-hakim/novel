@@ -20,20 +20,14 @@ class Validator
     public static function rules(): array
     {
         return [
-            'data-text'    => ['label' => 'Text',             'kind' => 'text',  'deny'  => self::NO_CONTENT,
-                               'hint' => 'Plain text. Not for images, inputs or elements that only contain other elements.'],
-            'data-rich'    => ['label' => 'Rich text',        'kind' => 'rich',  'allow' => self::BLOCK_TEXT,
-                               'hint' => 'Formatted text (Quill). Block elements only: p, div, li, h1-h6...'],
+            'data-title'   => ['label' => 'Title',            'kind' => 'text',  'allow' => ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+                               'hint' => 'Short heading text. Only on <h1>-<h6>.'],
+            'data-text'    => ['label' => 'Text',             'kind' => 'rich',  'allow' => ['div', 'p'],
+                               'hint' => 'Rich text (Quill). Only on <div> or <p>.'],
             'data-img'     => ['label' => 'Image',            'kind' => 'image', 'allow' => ['img'],
                                'hint' => 'Image upload. Only on <img>.'],
-            'data-alt'     => ['label' => 'Image description', 'kind' => 'text', 'allow' => ['img'],
-                               'hint' => 'Alt text. Only on <img>.'],
             'data-href'    => ['label' => 'Link address',     'kind' => 'link',  'allow' => ['a'],
                                'hint' => 'Link URL. Only on <a>.'],
-            'data-bg'      => ['label' => 'Background image', 'kind' => 'image', 'deny'  => self::NO_BACKGROUND,
-                               'hint' => 'CSS background image upload.'],
-            'data-tooltip' => ['label' => 'Tooltip',          'kind' => 'text',  'deny'  => self::NO_TOOLTIP,
-                               'hint' => 'Text shown on hover (title attribute).'],
         ];
     }
 

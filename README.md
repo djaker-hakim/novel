@@ -20,10 +20,10 @@ Run the tests with `vendor/bin/phpunit`.
 ## Writing a page
 ```php
 <?php layout('layouts/main', ['title' => __('About us')]) ?>
-<h1 data-text="About us"><?= __('About us') ?></h1>
+<h1 data-title="About us"><?= __('About us') ?></h1>
 <p data-text="Hello, :name"><?= __('Hello, :name', ['name' => $name]) ?></p>
-<div data-rich="About body"><?= __('About body') ?></div>
-<img data-img="Hero image" data-alt="Hero image alt" src="<?= e(url(__('Hero image'))) ?>" alt="">
+<div data-text="About body"><?= __('About body') ?></div>
+<img data-img="Hero image" src="<?= e(url(__('Hero image'))) ?>" alt="">
 ```
 The data-* value is the translation key. The validator only allows each field on the right tag:
 `data-text` (text), `data-rich` (block text), `data-img` (img), `data-alt` (img), `data-href` (a), `data-bg` (background), `data-tooltip` (any).
