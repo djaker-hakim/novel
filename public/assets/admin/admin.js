@@ -216,7 +216,7 @@ window.viewEditor = function (cfg) {
       this.picked = t;
       this.pickAttr = '';
       this.pickKey = '';
-      this.openModal(t);
+      try { this.openModal(t); } catch (e) { this.flash(e && e.message ? e.message : 'Error'); }
     },
 
     attrList() {
@@ -286,6 +286,7 @@ window.viewEditor = function (cfg) {
     },
 
     openModal(t) {
+      if (!t) { this.flash('Element not found'); return; }
       const attrs = t.attrs || {};
       const list = Object.keys(attrs).filter((a) => this.rules[a]);
       if (!list.length) return this.flash('No editable fields on this element');
