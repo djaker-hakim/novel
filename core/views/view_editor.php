@@ -28,6 +28,7 @@
       </template>
       <p class="hint" x-show="picked && !addable().length">No more fields apply to this element.</p>
       <button type="button" class="link" @click="picked = null">close</button>
+      <button type="button" class="primary" @click="openModal(picked || tags[0])">Edit values</button>
     </div>
 
     <h4>Problems <span class="badge" x-show="errors.length" x-text="errors.length"></span></h4>
