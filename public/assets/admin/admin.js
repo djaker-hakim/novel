@@ -141,7 +141,7 @@ window.viewEditor = function (cfg) {
     source: '', lastSaved: '', dirty: false,
     errors: [], fields: [], values: {}, tags: [], vars: [], backups: [],
     modalOpen: false, modalFields: [], modalIndex: 0, modalValue: '', modalRich: false, modalErr: '', modalSaving: false,
-    sideOpen: true,
+    sideOpen: false,
     parse: null, line: null,
     tab: 'code', width: 'full', rtl: false,
     picked: null, pickAttr: '', pickKey: '',
