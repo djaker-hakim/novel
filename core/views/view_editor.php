@@ -2,17 +2,23 @@
 <div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
     <div class="bar">
-      <select x-model="name" @change="open(name)">
-        <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
-      </select>
-      <div class="sizes">
+      <div class="bar-col">
+        <label>View
+          <select x-model="name" @change="open(name)">
+            <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
+          </select>
+        </label>
+      </div>
+      <div class="bar-col sizes">
         <button type="button" @click="setW(375)">375</button>
         <button type="button" @click="setW(768)">768</button>
         <button type="button" @click="setW('full')">Full</button>
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
-      <button type="button" class="primary" @click="save()">Save view</button>
-      <button type="button" @click="sideOpen = !sideOpen">Panel</button>
+      <div class="bar-col actions">
+        <button type="button" class="primary" @click="save()">Save view</button>
+        <button type="button" @click="sideOpen = !sideOpen">Panel</button>
+      </div>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
@@ -25,16 +31,10 @@
   </section>
 
   <aside class="side" x-show="sideOpen">
-    <div class="side-head">
-      <span>Views</span>
-      <button type="button" class="side-toggle" @click="sideOpen = !sideOpen" aria-label="Toggle view panel">›</button>
-    </div>
-    <div x-show="sideOpen">
-    <label>View
-      <select @change="open($event.target.value)">
-        <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
-      </select>
-    </label>
+     <div class="side-head">
+       <span>View fields</span>
+     </div>
+     <div x-show="sideOpen">
     <p class="hint" x-show="dirty">Unsaved changes</p>
 
     <div class="panel" x-show="picked">
