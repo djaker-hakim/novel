@@ -206,7 +206,7 @@ window.viewEditor = function (cfg) {
             if (attrs) {
               for (let i = 0; i < attrs.length; i++) {
                 const name = attrs[i].name;
-                if (name && name.indexOf('data-') === 0) { node.classList.add('cms-editable'); break; }
+                if (name && name.indexOf('data-') === 0 && name !== 'data-cms-pos') { node.classList.add('cms-editable'); break; }
               }
             }
             Array.from(node.children || []).forEach(add);
