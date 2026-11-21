@@ -1,5 +1,5 @@
 <?php partial('_head', ['title' => 'Views', 'bodyClass' => 'admin views']) ?>
-<div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak>
+<div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
     <div class="bar">
       <select x-model="name" @change="open(name)">
@@ -12,6 +12,7 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <button type="button" class="primary" @click="save()">Save view</button>
+      <button type="button" @click="sideOpen = !sideOpen">Panel</button>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
@@ -23,7 +24,7 @@
     </div>
   </section>
 
-  <aside class="side" :class="{collapsed: !sideOpen}">
+  <aside class="side" x-show="sideOpen">
     <div class="side-head">
       <span>Views</span>
       <button type="button" class="side-toggle" @click="sideOpen = !sideOpen" aria-label="Toggle view panel">›</button>
