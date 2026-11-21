@@ -200,13 +200,22 @@ window.viewEditor = function (cfg) {
         const hl = doc.createElement('style');
         hl.textContent = '.cms-editable{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
         doc.head.appendChild(hl);
+        const rules = this.rules || {};
+        const isEditable = (node, attr) => {
+          const rule = rules[attr];
+          if (!rule) return false;
+          const tag = (node.tagName || '').toLowerCase();
+          const allow = Array.isArray(rule.allow) ? rule.allow : [];
+          const deny = Array.isArray(rule.deny) ? rule.deny : [];
+          return allow.includes(tag) || (!deny.includes(tag) && allow.length === 0);
+        };
         doc.querySelectorAll('[data-cms-pos]').forEach((el) => {
           const add = (node) => {
             const attrs = node.attributes;
             if (attrs) {
               for (let i = 0; i < attrs.length; i++) {
                 const name = attrs[i].name;
-                if (name && name.indexOf('data-') === 0 && name !== 'data-cms-pos') { node.classList.add('cms-editable'); break; }
+                if (name && name.indexOf('data-') === 0 && name !== 'data-cms-pos' && isEditable(node, name)) { node.classList.add('cms-editable'); break; }
               }
             }
             Array.from(node.children || []).forEach(add);
