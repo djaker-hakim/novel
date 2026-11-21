@@ -139,6 +139,7 @@ class ViewScanner
                     'key'  => html_entity_decode($info['value'], ENT_QUOTES, 'UTF-8'),
                     'tag'  => $t['name'],
                     'line' => $t['line'],
+                    'cpos' => $t['cpos'],
                 ];
             }
         }

@@ -42,7 +42,7 @@
     <h4>Editable fields</h4>
     <ul class="list">
       <template x-for="(f, i) in fields" :key="i">
-        <li><button type="button" class="link" @click="goto(f.line)"><code x-text="f.attr"></code></button> <span x-text="f.key"></span> <small x-text="f.kind"></small></li>
+        <li><button type="button" class="link" @click="goto(f.line)"><code x-text="f.attr"></code></button> <span x-text="f.key"></span> <small x-text="f.kind"></small> <button type="button" class="link" @click="openModal(tags.find(x => x.cpos === f.cpos))">Edit</button></li>
       </template>
     </ul>
 
