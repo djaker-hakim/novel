@@ -42,7 +42,7 @@
     <h4>Editable fields</h4>
     <ul class="list">
       <template x-for="(f, i) in fields" :key="i">
-        <li><button type="button" class="link" @click="goto(f.line)"><code x-text="f.attr"></code></button> <span x-text="f.key"></span> <small x-text="f.kind"></small> <button type="button" class="link" @click="openModal(tags.find(x => x.cpos === f.cpos))">Edit</button></li>
+        <li><button type="button" class="link" @click="goto(f.line)"><code x-text="f.attr"></code></button> <span x-text="f.key"></span> <small x-text="f.kind"></small> <button type="button" class="link" @click="openModal(tags.find(t => Object.values(t.attrs||{}).includes(f.key)) || tags.find(t => t.cpos === f.cpos))">Edit</button></li>
       </template>
     </ul>
 
@@ -61,7 +61,7 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <button type="button" class="primary" @click="save()">Save view</button>
-      <button type="button" @click="openModal(tags[0])">Edit values</button>
+      <button type="button" @click="openModal(tags.find(t => Object.keys(t.attrs||{}).some(a => rules[a])) || tags[0])">Edit values</button>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
