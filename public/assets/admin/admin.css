@@ -128,9 +128,7 @@ label.inline{display:flex;align-items:center;gap:.4rem}
 
 /* sidebar navigation */
 .main-content{margin-left:240px;transition:margin-left .22s ease;min-height:100vh;padding:1.2rem 1.6rem}
-body.sidebar-collapsed .main-content{margin-left:72px}
 .sidebar{position:fixed;top:0;left:0;height:100vh;width:240px;background:linear-gradient(180deg,#0f172a 0%,#1e2a4a 100%);color:#e2e8f0;display:flex;flex-direction:column;padding:1rem .75rem;transition:width .22s ease;z-index:30;box-shadow:4px 0 18px rgba(15,23,42,.18);overflow:auto}
-body.sidebar-collapsed .sidebar{width:72px}
 .sidebar-brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;gap:.5rem}
 .brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:#fff;min-width:0}
 .brand-logo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#7c3aed);font-weight:700;font-size:1rem;box-shadow:0 4px 12px rgba(37,99,235,.4);flex-shrink:0}
@@ -138,7 +136,6 @@ body.sidebar-collapsed .sidebar{width:72px}
 .brand-tag{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;background:rgba(255,255,255,.08);padding:.15rem .5rem;border-radius:99px;white-space:nowrap}
 .sidebar-toggle{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1rem;flex-shrink:0}
 .sidebar-toggle:hover{background:rgba(255,255,255,.18)}
-body.sidebar-collapsed .brand-name,body.sidebar-collapsed .brand-tag,body.sidebar-collapsed .side-label,body.sidebar-collapsed .side-user-info{opacity:0;width:0;overflow:hidden;white-space:nowrap}
 .side-nav{display:flex;flex-direction:column;gap:.25rem;flex:1}
 .side-link{display:flex;align-items:center;gap:.75rem;padding:.6rem .7rem;border-radius:10px;color:#cbd5e1;text-decoration:none;transition:background .15s,color .15s;white-space:nowrap}
 .side-link:hover{background:rgba(255,255,255,.08);color:#fff}
@@ -156,7 +153,6 @@ body.sidebar-collapsed .brand-name,body.sidebar-collapsed .brand-tag,body.sideba
   .sidebar{transform:translateX(-100%);transition:transform .22s ease,width .22s ease}
   body.sidebar-open .sidebar{transform:translateX(0)}
   .main-content{margin-left:0}
-  body.sidebar-collapsed .main-content{margin-left:0}
   .mobile-toggle{display:inline-block}
 }
 
@@ -165,7 +161,6 @@ body.sidebar-collapsed .brand-name,body.sidebar-collapsed .brand-tag,body.sideba
 .sidebar-toggle.outside{background:#fff;border:1px solid var(--line);color:var(--ink);width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:1rem;box-shadow:0 2px 8px rgba(15,23,42,.06)}
 .sidebar-toggle.outside:hover{background:#f1f5f9}
 .side-signout{display:flex;align-items:center;justify-content:center;gap:.5rem}
-body.sidebar-collapsed .side-signout{justify-content:center}
 
 
 /* visual view editor */
