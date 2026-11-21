@@ -198,8 +198,21 @@ window.viewEditor = function (cfg) {
         if (!doc) return;
         doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
         const hl = doc.createElement('style');
-        hl.textContent = '[data-cms-pos]{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
+        hl.textContent = '.cms-editable{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
         doc.head.appendChild(hl);
+        doc.querySelectorAll('[data-cms-pos]').forEach((el) => {
+          const add = (node) => {
+            const attrs = node.attributes;
+            if (attrs) {
+              for (let i = 0; i < attrs.length; i++) {
+                const name = attrs[i].name;
+                if (name && name.indexOf('data-') === 0) { node.classList.add('cms-editable'); break; }
+              }
+            }
+            Array.from(node.children || []).forEach(add);
+          };
+          add(el);
+        });
         doc.addEventListener('click', (e) => {
           const el = e.target.closest('[data-cms-pos]');
           if (!el) return;
