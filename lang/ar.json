@@ -1,0 +1,22 @@
+{
+    "Site name": "عرض Novel",
+    "Home": "الرئيسية",
+    "About": "من نحن",
+    "Contact": "اتصل بنا",
+    "Copyright :year Your company": "حقوق النشر :year شركتك",
+    "Welcome to our site": "مرحباً بكم في موقعنا",
+    "Hero intro": "يتم تعديل هذا النص من محرر الترجمات.",
+    "Hello, :name": "مرحباً، :name",
+    "You have :count products": "لديك :count منتجات",
+    "Hero image": "assets/placeholder.svg",
+    "Hero image alt": "صورة توضيحية",
+    "/contact": "/ar/contact",
+    "Contact us": "تواصل معنا",
+    "About us": "من نحن",
+    "About body": "<p>نبني مواقع بسيطة وسريعة.</p>",
+    "Updated in :year": "آخر تحديث :year",
+    "Thanks, we got your message": "شكراً، لقد استلمنا رسالتك",
+    "Your name": "اسمك",
+    "Your message": "رسالتك",
+    "Send": "إرسال"
+}

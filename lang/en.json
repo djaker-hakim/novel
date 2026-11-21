@@ -1,0 +1,22 @@
+{
+    "Site name": "Novel demo",
+    "Home": "Home",
+    "About": "About",
+    "Contact": "Contact",
+    "Copyright :year Your company": "Copyright :year Your company",
+    "Welcome to our site": "Welcome to our site",
+    "Hero intro": "This text is edited in the translations editor.",
+    "Hello, :name": "Hello, :name",
+    "You have :count products": "You have :count products",
+    "Hero image": "assets/placeholder.svg",
+    "Hero image alt": "Placeholder image",
+    "/contact": "/en/contact",
+    "Contact us": "Contact us",
+    "About us": "About us",
+    "About body": "<p>We build simple, fast websites.</p>",
+    "Updated in :year": "Updated in :year",
+    "Thanks, we got your message": "Thanks, we got your message",
+    "Your name": "Your name",
+    "Your message": "Your message",
+    "Send": "Send"
+}

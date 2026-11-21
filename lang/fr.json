@@ -1,0 +1,22 @@
+{
+    "Site name": "Démo Novel",
+    "Home": "Accueil",
+    "About": "À propos",
+    "Contact": "Contact",
+    "Copyright :year Your company": "Copyright :year Votre entreprise",
+    "Welcome to our site": "Bienvenue sur notre site",
+    "Hero intro": "Ce texte se modifie dans l'éditeur de traductions.",
+    "Hello, :name": "Bonjour, :name",
+    "You have :count products": "Vous avez :count produits",
+    "Hero image": "assets/placeholder.svg",
+    "Hero image alt": "Image de remplacement",
+    "/contact": "/fr/contact",
+    "Contact us": "Nous contacter",
+    "About us": "À propos de nous",
+    "About body": "<p>Nous créons des sites simples et rapides.</p>",
+    "Updated in :year": "Mis à jour en :year",
+    "Thanks, we got your message": "Merci, nous avons bien reçu votre message",
+    "Your name": "Votre nom",
+    "Your message": "Votre message",
+    "Send": "Envoyer"
+}

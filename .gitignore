@@ -1,0 +1,18 @@
+# Dependencies
+/vendor/
+
+# Test artifacts
+/.phpunit.result.cache
+/coverage/
+
+# Runtime / writable data
+/storage/sessions/
+/storage/cache/
+/storage/backups/
+/public/uploads/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

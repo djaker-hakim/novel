@@ -1,0 +1,37 @@
+{
+    "name": "novel/novel",
+    "description": "A small PHP CMS with translation and view editors for shared hosting.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Novel\\Controllers\\": "controllers/",
+            "Novel\\Middleware\\": "middleware/"
+        },
+        "classmap": [
+            "core/"
+        ],
+        "files": [
+            "core/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Novel\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "serve": "php serve.php",
+        "test": "phpunit"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}

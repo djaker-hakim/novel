@@ -1,0 +1,329 @@
+// Admin screens: translation editor and view editor. Loaded before Alpine.
+// Every request goes through CMS_api, which sends the CSRF token in a header.
+
+async function CMS_api(path, body) {
+  const opt = { headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf } };
+  if (body !== undefined) {
+    opt.method = 'POST';
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(`${CMS.base}/admin/${path}`, opt);
+  } catch (e) {
+    return { ok: false, error: 'Network error' };
+  }
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  if (!res.ok) return { ok: false, error: data.error || `Error ${res.status}`, errors: data.errors, ...data };
+  return { ok: true, ...data };
+}
+
+// ------------------------------------------------------------ translations
+window.langEditor = function (cfg) {
+  let quill = null; // kept out of Alpine's reactive state
+
+  return {
+    lang: cfg.lang,
+    q: '', filter: '', page: 1, pages: 1, total: 0, rows: [],
+    msg: '', err: '', saving: false,
+    open: false, isNew: false, rich: false,
+    form: { key: '', oldKey: '', value: '', kind: 'text' },
+
+    init() { this.load(); },
+
+    flash(text) {
+      this.msg = text;
+      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
+    },
+
+    async load() {
+      const qs = new URLSearchParams({ q: this.q, filter: this.filter, page: this.page });
+      const r = await CMS_api(`api/lang/${this.lang}?${qs}`);
+      if (!r.ok) return this.flash(r.error);
+      this.rows = r.rows;
+      this.total = r.total;
+      this.pages = r.pages;
+      this.page = r.page;
+    },
+
+    go(delta) {
+      this.page = Math.min(Math.max(1, this.page + delta), this.pages);
+      this.load();
+    },
+
+    openNew() { this.isNew = true; this.setForm({ key: '', value: '', kind: 'text' }); },
+    edit(r) { this.isNew = false; this.setForm(r); },
+
+    setForm(r) {
+      this.form = { key: r.key, oldKey: this.isNew ? '' : r.key, value: r.value || '', kind: r.kind || 'text' };
+      this.rich = !!r.rich && r.kind !== 'image';
+      this.err = '';
+      this.open = true;
+      if (this.rich) this.$nextTick(() => this.mountQuill());
+    },
+
+    toggleRich() {
+      if (this.rich) {
+        // leaving rich text: keep what Quill has as the plain value
+        if (quill) this.form.value = quill.root.innerHTML;
+        this.rich = false;
+      } else {
+        this.rich = true;
+        this.$nextTick(() => this.mountQuill());
+      }
+    },
+
+    mountQuill() {
+      if (!quill) {
+        quill = new Quill(this.$refs.quill, {
+          theme: 'snow',
+          modules: { toolbar: [['bold', 'italic', 'underline'], [{ list: 'bullet' }, { list: 'ordered' }], ['link'], ['clean']] },
+        });
+      }
+      quill.clipboard.dangerouslyPasteHTML(this.form.value || '');
+    },
+
+    async save() {
+      this.saving = true;
+      this.err = '';
+      const value = this.rich && quill ? quill.root.innerHTML : this.form.value;
+      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: this.form.key, oldKey: this.form.oldKey, value });
+      this.saving = false;
+      if (!r.ok) { this.err = r.error; return; }
+      this.open = false;
+      this.flash('Saved');
+      this.load();
+    },
+
+    async del(r) {
+      if (!confirm(`Delete "${r.key}" from ${this.lang}?`)) return;
+      const x = await CMS_api(`api/lang/${this.lang}/delete`, { key: r.key });
+      if (!x.ok) return this.flash(x.error);
+      this.flash('Deleted');
+      this.load();
+    },
+
+    async sync() {
+      const r = await CMS_api(`api/lang/${this.lang}/sync`, {});
+      if (!r.ok) return this.flash(r.error);
+      const added = Object.values(r.added).reduce((a, b) => a + b, 0);
+      this.flash(added ? `Added ${added} missing keys` : 'Nothing missing');
+      this.load();
+    },
+
+    async upload(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${CMS.base}/admin/api/upload`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { this.err = data.error || 'Upload failed'; return; }
+      this.form.value = data.path;
+    },
+  };
+};
+
+// ------------------------------------------------------------ view editor
+window.viewEditor = function (cfg) {
+  return {
+    views: cfg.views,
+    rules: cfg.rules,
+    name: cfg.views[0] || '',
+    source: '', lastSaved: '', dirty: false,
+    errors: [], fields: [], tags: [], vars: [], backups: [],
+    parse: null, line: null,
+    tab: 'code', width: 'full', rtl: false,
+    picked: null, pickAttr: '', pickKey: '',
+    msg: '', timer: null,
+
+    init() { this.open(this.name); },
+
+    flash(text) {
+      this.msg = text;
+      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
+    },
+
+    async open(name) {
+      if (this.dirty && !confirm('Discard unsaved changes?')) return;
+      const r = await CMS_api(`api/views/read?name=${encodeURIComponent(name)}`);
+      if (!r.ok) return this.flash(r.error);
+      this.name = name;
+      this.source = r.source;
+      this.lastSaved = r.source;
+      this.dirty = false;
+      this.picked = null;
+      this.apply(r);
+      this.backups = r.backups;
+      await this.refresh();
+    },
+
+    apply(r) {
+      this.errors = r.errors || [];
+      this.fields = r.fields || [];
+      this.tags = r.tags || [];
+      this.vars = r.vars || [];
+    },
+
+    schedule() {
+      this.dirty = this.source !== this.lastSaved;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.refresh(), 400);
+    },
+
+    async refresh() {
+      const r = await CMS_api('api/views/draft', { name: this.name, source: this.source });
+      if (!r.ok) return this.flash(r.error);
+      this.apply(r);
+      this.parse = r.parse || null;
+      this.line = r.line || null;
+      if (r.html !== undefined && r.ok) this.showPreview(r.html);
+    },
+
+    showPreview(html) {
+      const frame = this.$refs.frame;
+      frame.onload = () => {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
+        doc.addEventListener('click', (e) => {
+          const el = e.target.closest('[data-cms-pos]');
+          if (!el) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const [view, pos] = el.getAttribute('data-cms-pos').split('@');
+          if (view !== this.name) return this.flash(`This element comes from ${view}. Open that view to edit it.`);
+          this.pick(Number(pos));
+        }, true);
+      };
+      frame.srcdoc = html;
+    },
+
+    // ---- click an element in the preview: show only the data-* fields that fit its tag
+    pick(cpos) {
+      const t = this.tags.find((x) => x.cpos === cpos);
+      if (!t) return this.flash('Element not found in the source');
+      this.picked = t;
+      this.pickAttr = '';
+      this.pickKey = '';
+    },
+
+    attrList() {
+      return this.picked ? Object.entries(this.picked.attrs) : [];
+    },
+
+    addable() {
+      if (!this.picked) return [];
+      return this.picked.allowed.filter((a) => !(a in this.picked.attrs));
+    },
+
+    addAttr() {
+      const t = this.picked;
+      const key = this.pickKey.trim();
+      if (!t || !this.pickAttr || !key) return this.flash('Choose a field and enter its key');
+      if (/["<>]/.test(key)) return this.flash('The key cannot contain quotes or < >');
+      const at = t.cpos + 1 + t.name.length;
+      this.source = this.source.slice(0, at) + ` ${this.pickAttr}="${key}"` + this.source.slice(at);
+      this.picked = null;
+      this.dirty = true;
+      this.refresh();
+      this.flash('Field added');
+    },
+
+    removeAttr(attr) {
+      const t = this.picked;
+      if (!t) return;
+      const end = this.source.indexOf('>', t.cpos);
+      const seg = this.source.slice(t.cpos, end + 1);
+      const re = new RegExp(`\\s${attr}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i');
+      this.source = this.source.slice(0, t.cpos) + seg.replace(re, '') + this.source.slice(end + 1);
+      this.picked = null;
+      this.dirty = true;
+      this.refresh();
+    },
+
+    // ---- editing helpers
+    insert(text) {
+      const ta = this.$refs.code;
+      const s = ta.selectionStart;
+      const e = ta.selectionEnd;
+      this.source = this.source.slice(0, s) + text + this.source.slice(e);
+      this.$nextTick(() => { ta.focus(); ta.setSelectionRange(s + text.length, s + text.length); });
+      this.schedule();
+    },
+
+    insertVar(v) { this.insert(`<?= e($${v}) ?>`); },
+
+    wrapT() {
+      const ta = this.$refs.code;
+      const sel = this.source.slice(ta.selectionStart, ta.selectionEnd);
+      if (!sel) return this.flash('Select the text to translate first');
+      if (/[<>]/.test(sel)) return this.flash('Select plain text, not HTML');
+      const escaped = sel.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      this.insert(`<?= __('${escaped}') ?>`);
+    },
+
+    goto(line) {
+      const ta = this.$refs.code;
+      const lines = this.source.split('\n');
+      let off = 0;
+      for (let i = 0; i < line - 1 && i < lines.length; i++) off += lines[i].length + 1;
+      ta.focus();
+      ta.setSelectionRange(off, off + (lines[line - 1] || '').length);
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+      ta.scrollTop = Math.max(0, (line - 5) * lh);
+    },
+
+    setW(w) { this.width = w; },
+
+    toggleRtl() {
+      this.rtl = !this.rtl;
+      const doc = this.$refs.frame.contentDocument;
+      if (doc) doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
+    },
+
+    drag(ev) {
+      const frame = this.$refs.frame;
+      const startX = ev.clientX;
+      const startW = frame.getBoundingClientRect().width;
+      const move = (e) => { this.width = Math.max(320, Math.round(startW + (e.clientX - startX))); };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    },
+
+    // ---- save and history
+    async save() {
+      const r = await CMS_api('api/views/save', { name: this.name, source: this.source });
+      if (!r.ok) {
+        this.apply({ errors: r.errors || this.errors });
+        return this.flash(r.error);
+      }
+      this.lastSaved = this.source;
+      this.dirty = false;
+      this.backups = r.backups;
+      this.flash('Saved. A backup of the previous version is kept.');
+    },
+
+    async restore(file) {
+      if (!confirm('Restore this version? The current file is backed up first.')) return;
+      const r = await CMS_api('api/views/restore', { name: this.name, file });
+      if (!r.ok) return this.flash(r.error);
+      this.source = r.source;
+      this.lastSaved = r.source;
+      this.dirty = false;
+      this.backups = r.backups;
+      await this.refresh();
+      this.flash('Version restored');
+    },
+  };
+};
