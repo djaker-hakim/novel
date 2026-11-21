@@ -1,5 +1,5 @@
 <?php partial('_head', ['title' => 'Views', 'bodyClass' => 'admin views']) ?>
-<div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak>
+<div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak>
   <aside class="side">
     <label>View
       <select @change="open($event.target.value)">
@@ -70,5 +70,43 @@
       </div>
     </div>
   </section>
+
+  <div class="modal" x-show="modalOpen" @keydown.escape.window="modalOpen = false" x-cloak>
+    <div class="box">
+      <h2>Edit field</h2>
+      <template x-if="modalFields.length">
+        <div>
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <button type="button" class="ghost" @click="modalPrev()" :disabled="modalIndex <= 0">‹ Prev</button>
+            <span x-text="(modalIndex+1) + ' / ' + modalFields.length"></span>
+            <button type="button" class="ghost" @click="modalNext()" :disabled="modalIndex >= modalFields.length-1">Next ›</button>
+          </div>
+          <template x-if="modalFields[modalIndex]">
+            <div>
+              <p><code x-text="modalFields[modalIndex].attr"></code> → <code x-text="modalFields[modalIndex].key"></code></p>
+              <div x-show="modalFields[modalIndex].kind === 'image'" class="imgfield">
+                <template x-if="modalValue"><img class="thumb big" :src="CMS.base + '/' + modalValue" alt=""></template>
+                <input type="file" accept="image/*" @change="uploadModal($event)">
+                <input x-model="modalValue" placeholder="uploads/…">
+              </div>
+              <div x-show="modalFields[modalIndex].kind === 'link'">
+                <label>URL <input type="url" x-model="modalValue" placeholder="/contact or https://..."></label>
+              </div>
+              <div x-show="modalFields[modalIndex].kind !== 'image' && modalFields[modalIndex].kind !== 'link'">
+                <label class="inline"><input type="checkbox" :checked="modalRich" @change="toggleModalRich()"> Rich text</label>
+                <textarea x-show="!modalRich" x-model="modalValue" rows="6"></textarea>
+                <div x-show="modalRich" x-ref="modalQuill" class="quill"></div>
+              </div>
+              <p class="err" x-show="modalErr" x-text="modalErr"></p>
+              <div class="row">
+                <button type="button" class="primary" @click="saveModal()" :disabled="modalSaving">Save</button>
+                <button type="button" class="ghost" @click="modalOpen = false">Close</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
 </div>
 <?php partial('_foot') ?>

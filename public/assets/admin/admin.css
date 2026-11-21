@@ -169,6 +169,6 @@ body.sidebar-collapsed .side-signout{justify-content:center}
 
 
 /* visual view editor */
-.preview-only{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1rem;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.preview-only{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1rem;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:auto;max-height:calc(100vh - 8rem)}
 .preview-only .frame-wrap{min-height:70vh}
 .bar{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem;padding:.8rem 1rem;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.05)}

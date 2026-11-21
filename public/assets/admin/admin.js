@@ -135,9 +135,12 @@ window.viewEditor = function (cfg) {
   return {
     views: cfg.views,
     rules: cfg.rules,
+    lang: cfg.lang || 'en',
+    values: {},
     name: cfg.views[0] || '',
     source: '', lastSaved: '', dirty: false,
-    errors: [], fields: [], tags: [], vars: [], backups: [],
+    errors: [], fields: [], values: {}, tags: [], vars: [], backups: [],
+    modalOpen: false, modalFields: [], modalIndex: 0, modalValue: '', modalRich: false, modalErr: '', modalSaving: false,
     parse: null, line: null,
     tab: 'code', width: 'full', rtl: false,
     picked: null, pickAttr: '', pickKey: '',
@@ -167,6 +170,7 @@ window.viewEditor = function (cfg) {
     apply(r) {
       this.errors = r.errors || [];
       this.fields = r.fields || [];
+      this.values = r.values || {};
       this.tags = r.tags || [];
       this.vars = r.vars || [];
     },
@@ -212,6 +216,7 @@ window.viewEditor = function (cfg) {
       this.picked = t;
       this.pickAttr = '';
       this.pickKey = '';
+      this.openModal(t);
     },
 
     attrList() {
@@ -280,6 +285,80 @@ window.viewEditor = function (cfg) {
       ta.scrollTop = Math.max(0, (line - 5) * lh);
     },
 
+    openModal(t) {
+      const attrs = t.attrs || {};
+      const list = Object.keys(attrs).filter((a) => this.rules[a]);
+      if (!list.length) return this.flash('No editable fields on this element');
+      this.modalFields = list.map((a) => ({ attr: a, key: attrs[a] }));
+      this.modalIndex = 0;
+      this.loadModalField();
+      this.modalErr = '';
+      this.modalOpen = true;
+    },
+
+    loadModalField() {
+      const f = this.modalFields[this.modalIndex];
+      if (!f) return;
+      const rule = this.rules[f.attr] || {};
+      f.kind = rule.kind || 'text';
+      this.modalValue = (this.values && this.values[f.key]) ? this.values[f.key] : f.key;
+      this.modalRich = f.kind === 'rich';
+      if (this.modalRich) this.$nextTick(() => this.mountModalQuill());
+    },
+
+    mountModalQuill() {
+      if (!this.$refs.modalQuill) return;
+      if (this._modalQuill) {
+        this._modalQuill.clipboard.dangerouslyPasteHTML(this.modalValue || '');
+        return;
+      }
+      this._modalQuill = new Quill(this.$refs.modalQuill, {
+        theme: 'snow',
+        modules: { toolbar: [['bold', 'italic', 'underline'], [{ list: 'bullet' }, { list: 'ordered' }], ['link'], ['clean']] },
+      });
+      this._modalQuill.clipboard.dangerouslyPasteHTML(this.modalValue || '');
+    },
+
+    toggleModalRich() {
+      if (this.modalRich) {
+        if (this._modalQuill) this.modalValue = this._modalQuill.root.innerHTML;
+        this.modalRich = false;
+      } else {
+        this.modalRich = true;
+        this.$nextTick(() => this.mountModalQuill());
+      }
+    },
+    modalPrev() { if (this.modalIndex > 0) { this.modalIndex--; this.loadModalField(); } },
+    modalNext() { if (this.modalIndex < this.modalFields.length - 1) { this.modalIndex++; this.loadModalField(); } },
+
+    async saveModal() {
+      const f = this.modalFields[this.modalIndex];
+      if (!f) return;
+      const value = this.modalRich && this._modalQuill ? this._modalQuill.root.innerHTML : this.modalValue;
+      this.modalSaving = true;
+      this.modalErr = '';
+      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      this.modalSaving = false;
+      if (!r.ok) { this.modalErr = r.error; return; }
+      this.values[f.key] = value;
+      this.flash('Saved');
+      await this.refresh();
+    },
+
+    async uploadModal(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${CMS.base}/admin/api/upload`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
+      this.modalValue = data.path;
+    },
     setW(w) { this.width = w; },
 
     toggleRtl() {

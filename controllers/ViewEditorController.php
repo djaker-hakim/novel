@@ -23,6 +23,7 @@ class ViewEditorController
         return new Response(View::core('view_editor', [
             'views' => ViewScanner::viewNames(),
             'rules' => Validator::rules(),
+            'lang'  => config('default_lang'),
         ]));
     }
 
@@ -105,7 +106,7 @@ class ViewEditorController
     private function render(string $name, string $source): string
     {
         View::$preview = ['overrides' => [$name => $source], 'seen' => []];
-        Lang::$raw = true;
+        Lang::$raw = false;
         try {
             return View::render($name, PreviewData::for($name));
         } finally {
@@ -117,9 +118,15 @@ class ViewEditorController
     /** Everything the editor panels need: problems, fields, keys, variables and the tags for click-to-edit. */
     private function analysis(string $name, string $source): array
     {
+        $fields = ViewScanner::fields($source);
+        $values = [];
+        foreach ($fields as $f) {
+            $values[$f['key']] = Lang::get($f['key']);
+        }
         return [
             'errors' => Validator::check($source),
-            'fields' => ViewScanner::fields($source),
+            'fields' => $fields,
+            'values' => $values,
             'keys' => ViewScanner::keys($source),
             'vars' => PreviewData::names($name),
             'tags' => $this->tagList($source),
