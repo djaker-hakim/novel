@@ -132,6 +132,8 @@ window.langEditor = function (cfg) {
 
 // ------------------------------------------------------------ view editor
 window.viewEditor = function (cfg) {
+  let editor = null;
+
   return {
     views: cfg.views,
     rules: cfg.rules,
@@ -148,6 +150,62 @@ window.viewEditor = function (cfg) {
     msg: '', timer: null,
 
     init() { this.open(this.name); },
+
+    syncEditor() {
+      if (!this.$refs.code || !window.monaco) return;
+      const host = this.$refs.code;
+      if (!editor) {
+        editor = window.monaco.editor.create(host, {
+          value: this.source || '',
+          language: 'php',
+          theme: 'vs',
+          automaticLayout: true,
+          minimap: { enabled: true },
+          fontSize: 13,
+        });
+        editor.onDidChangeModelContent(() => {
+          this.source = editor.getValue();
+          this.schedule();
+        });
+        editor.addCommand(window.monaco.editor.KeyMod.CtrlCmd | window.monaco.editor.KeyCode.KeyS, () => { this.save(); });
+      }
+      editor.setValue(this.source);
+      editor.focus();
+    },
+
+    editorOffset(pos, value) {
+      const lines = value.split('\n');
+      let off = 0;
+      for (let i = 0; i < pos.lineNumber - 1 && i < lines.length; i++) off += lines[i].length + 1;
+      return off + (pos.column - 1);
+    },
+
+    selectedEditorText() {
+      if (!editor) return '';
+      const sel = editor.getSelection();
+      const start = sel ? sel.active : editor.getPosition();
+      const end = sel ? sel.anchor : start;
+      const first = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column <= end.column) ? start : end;
+      const last = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column > end.column) ? end : start;
+      const value = editor.getValue();
+      const startOff = this.editorOffset(first, value);
+      const endOff = this.editorOffset(last, value);
+      return value.slice(startOff, endOff);
+    },
+
+    editorRange() {
+      const sel = editor.getSelection();
+      const start = sel ? sel.active : editor.getPosition();
+      const end = sel ? sel.anchor : start;
+      const first = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column <= end.column) ? start : end;
+      const last = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column > end.column) ? end : start;
+      return {
+        startLineNumber: first.lineNumber,
+        startColumn: first.column,
+        endLineNumber: last.lineNumber,
+        endColumn: last.column,
+      };
+    },
 
     flash(text) {
       this.msg = text;
@@ -166,6 +224,7 @@ window.viewEditor = function (cfg) {
       this.apply(r);
       this.backups = r.backups;
       await this.refresh();
+      this.syncEditor();
     },
 
     apply(r) {
@@ -281,34 +340,42 @@ window.viewEditor = function (cfg) {
 
     // ---- editing helpers
     insert(text) {
-      const ta = this.$refs.code;
-      const s = ta.selectionStart;
-      const e = ta.selectionEnd;
-      this.source = this.source.slice(0, s) + text + this.source.slice(e);
-      this.$nextTick(() => { ta.focus(); ta.setSelectionRange(s + text.length, s + text.length); });
+      if (!editor) return this.flash('Editor not ready');
+      const sel = editor.getSelection();
+      const start = sel ? sel.active : editor.getPosition();
+      const end = sel ? sel.anchor : start;
+      const range = {
+        startLineNumber: Math.min(start.lineNumber, end.lineNumber),
+        startColumn: Math.min(start.column, end.column),
+        endLineNumber: Math.max(start.lineNumber, end.lineNumber),
+        endColumn: Math.max(start.column, end.column),
+      };
+      editor.executeEdits('insert', [{ range, text }]);
+      this.source = editor.getValue();
       this.schedule();
     },
 
     insertVar(v) { this.insert(`<?= e($${v}) ?>`); },
 
     wrapT() {
-      const ta = this.$refs.code;
-      const sel = this.source.slice(ta.selectionStart, ta.selectionEnd);
-      if (!sel) return this.flash('Select the text to translate first');
-      if (/[<>]/.test(sel)) return this.flash('Select plain text, not HTML');
-      const escaped = sel.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      if (!editor) return this.flash('Editor not ready');
+      const selected = this.selectedEditorText();
+      if (!selected) return this.flash('Select the text to translate first');
+      if (/[<>]/.test(selected)) return this.flash('Select plain text, not HTML');
+      const escaped = selected.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       this.insert(`<?= __('${escaped}') ?>`);
     },
 
     goto(line) {
-      const ta = this.$refs.code;
-      const lines = this.source.split('\n');
+      if (!editor) return this.flash('Editor not ready');
+      const value = editor.getValue();
+      const lines = value.split('\n');
       let off = 0;
       for (let i = 0; i < line - 1 && i < lines.length; i++) off += lines[i].length + 1;
-      ta.focus();
-      ta.setSelectionRange(off, off + (lines[line - 1] || '').length);
-      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
-      ta.scrollTop = Math.max(0, (line - 5) * lh);
+      let lineStart = 0;
+      for (let i = 0; i < line - 1 && i < lines.length; i++) lineStart += (lines[i] || '').length + 1;
+      editor.setPosition({ lineNumber: line, column: off - lineStart + 1 });
+      editor.revealLineInCenter(line);
     },
 
     openModal(t) {

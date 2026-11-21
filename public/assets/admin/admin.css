@@ -98,7 +98,10 @@ body.admin.views .main-toolbar{margin-bottom:0}
 .sizes{display:flex;gap:.3rem}
 .main .bar{justify-content:space-between}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:.8rem;flex:1;min-height:70vh}
-.pane.code textarea{width:100%;height:100%;min-height:70vh;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2;resize:vertical}
+.split .pane.code{min-height:0}
+.split .pane.code .editor-host{width:100%;height:100%;min-height:70vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+.split .pane.code .monaco-editor{height:100%;width:100%}
+.split .pane.prev{min-height:0}
 .frame-wrap{position:relative;height:100%;min-height:70vh;background:#e2e8f0;border-radius:8px;overflow:auto;display:flex;justify-content:center;padding:.5rem 0}
 .frame-wrap iframe{border:1px solid var(--line);background:#fff;height:78vh;max-width:100%;border-radius:6px}
 .handle{position:absolute;top:0;bottom:0;inset-inline-end:0;width:10px;cursor:ew-resize;background:transparent}

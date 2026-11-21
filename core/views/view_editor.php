@@ -16,16 +16,21 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <div class="bar-col actions">
-        <button type="button" class="primary" @click="save()">Save view</button>
         <button type="button" @click="sideOpen = !sideOpen">Panel</button>
+        <button type="button" class="primary" @click="save()">Save view</button>
       </div>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
-    <div class="preview-only">
-      <div class="frame-wrap">
-        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
-        <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
+    <div class="split tab-code">
+      <div class="pane code">
+        <div class="editor-host" x-ref="code"></div>
+      </div>
+      <div class="pane prev">
+        <div class="frame-wrap">
+          <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
+          <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
+        </div>
       </div>
     </div>
   </section>

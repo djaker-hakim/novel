@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title><?= e($title ?? 'Admin') ?> · <?= e(config('app_name')) ?></title>
 <link rel="stylesheet" href="<?= e(asset('admin/admin.css')) ?>">
+<link rel="stylesheet" href="https://unpkg.com/monaco-editor@0.52.2/min/vs/editor/editor.main.css">
 <link rel="stylesheet" href="<?= e(asset('vendor/quill.snow.css')) ?>">
 <script>window.CMS = <?= json_encode(['base' => base_url(), 'csrf' => csrf_token()], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 </head>
