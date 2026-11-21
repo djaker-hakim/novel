@@ -197,6 +197,9 @@ window.viewEditor = function (cfg) {
         const doc = frame.contentDocument;
         if (!doc) return;
         doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
+        const hl = doc.createElement('style');
+        hl.textContent = '[data-cms-pos]{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
+        doc.head.appendChild(hl);
         doc.addEventListener('click', (e) => {
           const el = e.target.closest('[data-cms-pos]');
           if (!el) return;

@@ -177,3 +177,4 @@ body.admin.views .main-toolbar{margin-bottom:0}
 .preview-only .frame-wrap{min-height:70vh}
 .bar{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:.6rem;margin-bottom:1rem;padding:.8rem 1rem;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.06)}
 .bar-col{display:flex;align-items:center;gap:.6rem}
+.bar-col.actions{justify-content:flex-end}
