@@ -223,7 +223,7 @@ window.viewEditor = function (cfg) {
           add(el);
         });
         doc.addEventListener('click', (e) => {
-          const el = e.target.closest('[data-cms-pos]');
+          const el = e.target.closest('[data-cms-pos].cms-editable');
           if (!el) return;
           e.preventDefault();
           e.stopPropagation();
