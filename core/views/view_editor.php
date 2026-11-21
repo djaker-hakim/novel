@@ -61,6 +61,7 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <button type="button" class="primary" @click="save()">Save view</button>
+      <button type="button" @click="openModal(tags[0])">Edit values</button>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
     <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
