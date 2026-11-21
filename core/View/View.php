@@ -77,6 +77,9 @@ class View
         if (self::$preview !== null && self::base() === VIEWS) {
             $code = self::$preview['overrides'][$name] ?? file_get_contents($file);
             $dir = STORAGE . '/cache/preview';
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0775, true);
+            }
             $cached = $dir . '/' . sha1($name . "\0" . $code) . '.php';
             if (!is_file($cached)) {
                 file_put_contents($cached, ViewScanner::instrument($code, $name));
