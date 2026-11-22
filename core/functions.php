@@ -130,3 +130,33 @@ function csrf_field(): string
 {
     return '<input type="hidden" name="_token" value="' . e(Csrf::token()) . '">';
 }
+
+/**
+ * Locate a per-view CSS/JS file: public/assets/views/<name>.<type>.
+ * Returns path, url and whether the file exists. Nested names create folders.
+ */
+function view_asset_path(string $name, string $type): array
+{
+    $type = strtolower($type);
+    if (!in_array($type, ['css', 'js'], true)) {
+        throw new InvalidArgumentException('Asset type must be css or js');
+    }
+    if ($name === '' || str_contains($name, '...')
+        || !preg_match('#^[A-Za-z0-9_/-]+$#', $name)
+        || str_starts_with($name, '/') || str_ends_with($name, '/') || str_contains($name, '//')) {
+        throw new InvalidArgumentException('Bad view asset name');
+    }
+
+    $relative = $name . '.' . $type;
+    $path = PUBLIC_DIR . '/assets/views/' . $relative;
+    $dir = dirname($path);
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new RuntimeException('Cannot create asset folder');
+    }
+
+    return [
+        'path'   => $path,
+        'url'    => asset('views/' . $relative),
+        'exists' => is_file($path),
+    ];
+}

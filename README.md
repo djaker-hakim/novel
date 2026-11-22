@@ -1,6 +1,6 @@
 # Novel
 
-A small PHP framework with two built-in editors: a translation editor (JSON files) and a view editor (PHP templates with live preview).
+A small PHP framework with three built-in editors: a translation editor (JSON files), a view editor (editable field values with a live preview) and a code editor (PHP templates with Monaco).
 Runs on shared hosting. Uses Composer for autoloading (no build step for assets), no database.
 
 ## Install
@@ -14,8 +14,15 @@ For local development: `php serve.php` then open http://127.0.0.1:8080.
 Run the tests with `vendor/bin/phpunit`.
 
 ## Roles
-- **designer**: translations and views (templates, data-* fields, PHP).
+- **designer**: translations, the view editor (field values) and the code editor (templates and PHP).
 - **editor**: translations only.
+
+## Editors
+- `/admin/lang` — edit the translation values in `lang/*.json`.
+- `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; it never writes view source.
+- `/admin/code` — raw source editor for `views/*.php`, with PHP/CSS/JS tabs. Syntax-checked, backed up on save, with restore. This is where layout, `data-*` fields and PHP code are changed.
+
+Each view can have companion CSS/JS in `public/assets/views/<view>.css` and `<view>.js`. Nested view names map to nested folders, and the code editor shows a **Create** button for files that do not exist yet. `view_asset_path($name, $type)` resolves and validates these paths.
 
 ## Writing a page
 ```php
@@ -25,8 +32,8 @@ Run the tests with `vendor/bin/phpunit`.
 <div data-text="About body"><?= __('About body') ?></div>
 <img data-img="Hero image" src="<?= e(url(__('Hero image'))) ?>" alt="">
 ```
-The data-* value is the translation key. The validator only allows each field on the right tag:
-`data-text` (text), `data-rich` (block text), `data-img` (img), `data-alt` (img), `data-href` (a), `data-bg` (background), `data-tooltip` (any).
+The data-* value is the translation key. Only the fields in `Validator::rules()` are editable in the view editor, and each is allowed only on the right tag:
+`data-title` (h1–h6), `data-text` (div, p), `data-img` (img), `data-href` (a).
 
 Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `controllers/PreviewData.php`.
 

@@ -17,8 +17,13 @@
     <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?>
     <a class="card" href="<?= e(url('admin/views')) ?>">
       <div class="card-icon">🎨</div>
-      <h2>Views</h2>
-      <p>Edit page templates, data-* fields and PHP code, with a live preview.</p>
+      <h2>View editor</h2>
+      <p>Change the values of the editable fields on each page, with a live preview.</p>
+    </a>
+    <a class="card" href="<?= e(url('admin/code')) ?>">
+      <div class="card-icon">💻</div>
+      <h2>Code editor</h2>
+      <p>Edit the PHP templates, data-* fields, and versions of a view.</p>
     </a>
     <?php endif ?>
   </div>

@@ -1,5 +1,5 @@
-<?php partial('_head', ['title' => 'Views', 'bodyClass' => 'admin views']) ?>
-<div class="ve" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
+<?php partial('_head', ['title' => 'View editor', 'bodyClass' => 'admin views']) ?>
+<div class="ve visual" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
     <div class="bar">
       <div class="bar-col">
@@ -16,113 +16,93 @@
         <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
       </div>
       <div class="bar-col actions">
+        <a class="link" href="<?= e(url('admin/code')) ?>">Edit code →</a>
         <button type="button" @click="sideOpen = !sideOpen">Panel</button>
-        <button type="button" class="primary" @click="save()">Save view</button>
+        <button type="button" class="primary" @click="save()" :disabled="saving">Save view</button>
       </div>
     </div>
     <p class="msg" x-show="msg" x-text="msg"></p>
-    <p class="err" x-show="parse" x-text="parse ? (line ? 'Line ' + line + ': ' : '') + parse : ''"></p>
-    <div class="split tab-code">
-      <div class="pane code">
-        <div class="editor-host" x-ref="code"></div>
-      </div>
-      <div class="pane prev">
-        <div class="frame-wrap">
-          <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
-          <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
-        </div>
+    <div class="preview-only">
+      <div class="frame-wrap">
+        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
+        <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
       </div>
     </div>
   </section>
 
   <aside class="side" x-show="sideOpen">
-     <div class="side-head">
-       <span>View fields</span>
-     </div>
-     <div x-show="sideOpen">
-    <p class="hint" x-show="dirty">Unsaved changes</p>
-
-    <div class="panel" x-show="picked">
-      <h4>Element &lt;<span x-text="picked ? picked.name : ''"></span>&gt;</h4>
-      <ul class="list">
-        <template x-for="[k, v] in attrList()" :key="k">
-          <li><code x-text="k + '=&quot;' + v + '&quot;'"></code> <button type="button" class="link" @click="removeAttr(k)">remove</button></li>
-        </template>
-      </ul>
-      <template x-if="addable().length">
-        <div class="add">
-          <select x-model="pickAttr">
-            <option value="">Add a field…</option>
-            <template x-for="a in addable()" :key="a"><option :value="a" x-text="a"></option></template>
-          </select>
-          <p class="hint" x-show="pickAttr" x-text="rules[pickAttr] ? rules[pickAttr].hint : ''"></p>
-          <input x-model="pickKey" placeholder="key, e.g. home.title" x-show="pickAttr">
-          <button type="button" class="primary" @click="addAttr()" x-show="pickAttr">Add</button>
-        </div>
-      </template>
-      <p class="hint" x-show="picked && !addable().length">No more fields apply to this element.</p>
-      <button type="button" class="link" @click="picked = null">close</button>
-      <button type="button" class="primary" @click="openModal(picked || tags[0])">Edit values</button>
-    </div>
-
-    <h4>Problems <span class="badge" x-show="errors.length" x-text="errors.length"></span></h4>
-    <ul class="list errs" x-show="errors.length">
-      <template x-for="(e, i) in errors" :key="i">
-        <li><button type="button" class="link" @click="goto(e.line)" x-text="'Line ' + e.line"></button> <span x-text="e.message"></span></li>
-      </template>
-    </ul>
-    <p class="ok" x-show="!errors.length">No data-* problems.</p>
-
-    <h4>Editable fields</h4>
+    <div class="side-head"><span>Editable fields</span></div>
+    <p class="hint">Click a highlighted area in the preview, or use Edit below. Only these fields can be changed here; layout and PHP live in the code editor.</p>
     <ul class="list">
       <template x-for="(f, i) in fields" :key="i">
-        <li><button type="button" class="link" @click="goto(f.line)"><code x-text="f.attr"></code></button> <span x-text="f.key"></span> <small x-text="f.kind"></small> <button type="button" class="link" @click="openModal(tags.find(t => Object.values(t.attrs||{}).includes(f.key)) || tags.find(t => t.cpos === f.cpos))">Edit</button></li>
+        <li>
+          <code x-text="f.attr"></code> <span x-text="f.key"></span> <small x-text="f.kind"></small>
+          <button type="button" class="link" @click="openFieldModal([f])">Edit</button>
+        </li>
       </template>
     </ul>
-
-    <h4>Backups</h4>
-    <ul class="list">
-      <template x-for="b in backups" :key="b.file"><li><small x-text="b.time"></small> <button type="button" class="link" @click="restore(b.file)">restore</button></li></template>
-    </ul>
-    </div>
+    <p class="hint" x-show="!fields.length">This view has no editable fields yet. Add a data-* field in the code editor first.</p>
   </aside>
 
-  <div class="modal" x-show="modalOpen" @keydown.escape.window="modalOpen = false" x-cloak>
-    <div class="box">
-      <h2>Edit field</h2>
-      <template x-if="modalFields.length">
-        <div>
-          <div class="row" style="justify-content:space-between;align-items:center">
-            <button type="button" class="ghost" @click="modalPrev()" :disabled="modalIndex <= 0">‹ Prev</button>
-            <span x-text="(modalIndex+1) + ' / ' + modalFields.length"></span>
-            <button type="button" class="ghost" @click="modalNext()" :disabled="modalIndex >= modalFields.length-1">Next ›</button>
-          </div>
-          <template x-if="modalFields[modalIndex]">
-            <div>
-              <p><code x-text="modalFields[modalIndex].attr"></code> → <code x-text="modalFields[modalIndex].key"></code></p>
-              <div x-show="modalFields[modalIndex].kind === 'image'" class="imgfield">
-                <template x-if="modalValue"><img class="thumb big" :src="CMS.base + '/' + modalValue" alt=""></template>
-                <input type="file" accept="image/*" @change="uploadModal($event)">
-                <input x-model="modalValue" placeholder="uploads/…">
-              </div>
-              <div x-show="modalFields[modalIndex].kind === 'link'">
-                <label>URL <input type="url" x-model="modalValue" placeholder="/contact or https://..."></label>
-              </div>
-              <div x-show="modalFields[modalIndex].kind !== 'image' && modalFields[modalIndex].kind !== 'link'">
-                <label class="inline"><input type="checkbox" :checked="modalRich" @change="toggleModalRich()"> Rich text</label>
-                <textarea x-show="!modalRich" x-model="modalValue" rows="6"></textarea>
-                <div x-show="modalRich" x-ref="modalQuill" class="quill"></div>
-              </div>
-              <p class="err" x-show="modalErr" x-text="modalErr"></p>
-              <div class="row">
-                <button type="button" class="primary" @click="saveModal()" :disabled="modalSaving">Save</button>
-                <button type="button" class="ghost" @click="modalOpen = false">Close</button>
-              </div>
-            </div>
-          </template>
+  <div class="modal field-modal" x-show="modalOpen" x-transition.opacity.duration.150ms @keydown.escape.window="modalOpen = false" @click.self="modalOpen = false" x-cloak>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fieldModalTitle" x-show="modalOpen" x-transition.scale.opacity.duration.180ms>
+      <header class="dialog-head">
+        <span class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
+        <div class="dialog-title">
+          <h2 id="fieldModalTitle">Edit field value</h2>
+          <p class="dialog-sub" x-text="modalFields[modalIndex] ? modalFields[modalIndex].key : ''"></p>
         </div>
-      </template>
+        <button type="button" class="icon-btn" @click="modalOpen = false" aria-label="Close">×</button>
+      </header>
+
+      <div class="dialog-body">
+        <template x-if="modalFields.length">
+          <div>
+            <template x-if="modalFields[modalIndex]">
+              <div class="field-form">
+                <div class="field-meta">
+                  <span class="chip" x-text="modalFields[modalIndex].attr"></span>
+                  <span class="kind" x-text="modalFields[modalIndex].kind"></span>
+                </div>
+
+                <div x-show="modalFields[modalIndex].kind === 'image'" class="imgfield">
+                  <div class="image-preview">
+                    <template x-if="modalValue"><img class="preview-img" :src="CMS.base + '/' + modalValue" alt=""></template>
+                    <template x-if="!modalValue"><span class="empty-image">No image selected yet</span></template>
+                  </div>
+                  <label>Upload image
+                    <input type="file" accept="image/*" @change="uploadModal($event)">
+                  </label>
+                  <label>Or paste a path
+                    <input type="text" x-model="modalValue" placeholder="uploads/…">
+                  </label>
+                </div>
+
+                <div x-show="modalFields[modalIndex].kind === 'link'">
+                  <label>URL
+                    <input type="url" x-model="modalValue" placeholder="/contact or https://...">
+                  </label>
+                </div>
+
+                <div x-show="modalFields[modalIndex].kind !== 'image' && modalFields[modalIndex].kind !== 'link'">
+                  <label>Value</label>
+                  <div x-ref="modalQuill" class="quill"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <footer class="dialog-foot">
+        <p class="err" x-show="modalErr" x-text="modalErr"></p>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" @click="modalOpen = false">Cancel</button>
+        <button type="button" class="primary" @click="saveModal()" :disabled="modalSaving" x-text="modalSaving ? 'Saving…' : 'Save changes'"></button>
+      </footer>
     </div>
   </div>
 </div>
-<?php partial('_foot') ?>
+<?php partial('_foot', ['bodyClass' => 'admin views']) ?>

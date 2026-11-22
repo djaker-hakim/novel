@@ -1,4 +1,4 @@
-// Admin screens: translation editor and view editor. Loaded before Alpine.
+// Admin screens: translation editor, view editor (field values + preview) and code editor (raw source).
 // Every request goes through CMS_api, which sends the CSRF token in a header.
 
 async function CMS_api(path, body) {
@@ -19,6 +19,106 @@ async function CMS_api(path, body) {
   if (!res.ok) return { ok: false, error: data.error || `Error ${res.status}`, errors: data.errors, ...data };
   return { ok: true, ...data };
 }
+
+// ---- preview controls (view editor only)
+window.CMS_previewPane = function () {
+  return {
+    width: 'full', rtl: false,
+
+    setW(w) { this.width = w; },
+
+    toggleRtl() {
+      this.rtl = !this.rtl;
+      const doc = this.$refs.frame.contentDocument;
+      if (doc) doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
+    },
+
+    drag(ev) {
+      const frame = this.$refs.frame;
+      const startX = ev.clientX;
+      const startW = frame.getBoundingClientRect().width;
+      const move = (e) => { this.width = Math.max(320, Math.round(startW + (e.clientX - startX))); };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    },
+  };
+};
+
+// ---- shared value modal. Both editors can show it, but only the view editor does.
+// Requires: rules, values, lang, flash() and, optionally, afterFieldSave().
+window.CMS_fieldModal = function () {
+  let quill = null; // kept out of Alpine's reactive state
+
+  return {
+    modalOpen: false, modalFields: [], modalIndex: 0,
+    modalValue: '', modalErr: '', modalSaving: false,
+
+    openFieldModal(list) {
+      if (!list || !list.length) return this.flash('No editable fields on this element');
+      this.modalFields = list.map((f) => ({
+        attr: f.attr,
+        key: f.key,
+        kind: f.kind || (this.rules[f.attr] || {}).kind || 'text',
+      }));
+      this.modalIndex = 0;
+      this.modalErr = '';
+      this.loadModalField();
+      this.modalOpen = true;
+    },
+
+    loadModalField() {
+      const f = this.modalFields[this.modalIndex];
+      if (!f) return;
+      this.modalValue = (this.values && this.values[f.key]) ? this.values[f.key] : f.key;
+      if (f.kind !== 'image' && f.kind !== 'link') this.$nextTick(() => this.mountModalQuill());
+    },
+
+    mountModalQuill() {
+      if (!this.$refs.modalQuill) return;
+      if (!quill) {
+        quill = new Quill(this.$refs.modalQuill, {
+          theme: 'snow',
+          modules: { toolbar: [['bold', 'italic', 'underline'], [{ list: 'bullet' }, { list: 'ordered' }], ['link'], ['clean']] },
+        });
+      }
+      quill.clipboard.dangerouslyPasteHTML(this.modalValue || '');
+    },
+
+    async saveModal() {
+      const f = this.modalFields[this.modalIndex];
+      if (!f) return;
+      const isText = f.kind !== 'image' && f.kind !== 'link';
+      const value = isText && quill ? quill.root.innerHTML : this.modalValue;
+      this.modalSaving = true;
+      this.modalErr = '';
+      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      this.modalSaving = false;
+      if (!r.ok) { this.modalErr = r.error; return; }
+      this.values[f.key] = value;
+      this.flash('Saved');
+      if (this.afterFieldSave) await this.afterFieldSave();
+    },
+
+    async uploadModal(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${CMS.base}/admin/api/upload`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
+      this.modalValue = data.path;
+    },
+  };
+};
 
 // ------------------------------------------------------------ translations
 window.langEditor = function (cfg) {
@@ -130,82 +230,21 @@ window.langEditor = function (cfg) {
   };
 };
 
-// ------------------------------------------------------------ view editor
+// ------------------------------------------------------------ view editor (field values only)
 window.viewEditor = function (cfg) {
-  let editor = null;
-
   return {
     views: cfg.views,
     rules: cfg.rules,
     lang: cfg.lang || 'en',
-    values: {},
     name: cfg.views[0] || '',
-    source: '', lastSaved: '', dirty: false,
-    errors: [], fields: [], values: {}, tags: [], vars: [], backups: [],
-    modalOpen: false, modalFields: [], modalIndex: 0, modalValue: '', modalRich: false, modalErr: '', modalSaving: false,
-    sideOpen: false,
-    parse: null, line: null,
-    tab: 'code', width: 'full', rtl: false,
-    picked: null, pickAttr: '', pickKey: '',
-    msg: '', timer: null,
+    fields: [], values: {}, byPos: {},
+    sideOpen: true, saving: false,
+    msg: '', error: '',
+
+    ...CMS_previewPane(),
+    ...CMS_fieldModal(),
 
     init() { this.open(this.name); },
-
-    syncEditor() {
-      if (!this.$refs.code || !window.monaco) return;
-      const host = this.$refs.code;
-      if (!editor) {
-        editor = window.monaco.editor.create(host, {
-          value: this.source || '',
-          language: 'php',
-          theme: 'vs',
-          automaticLayout: true,
-          minimap: { enabled: true },
-          fontSize: 13,
-        });
-        editor.onDidChangeModelContent(() => {
-          this.source = editor.getValue();
-          this.schedule();
-        });
-        editor.addCommand(window.monaco.editor.KeyMod.CtrlCmd | window.monaco.editor.KeyCode.KeyS, () => { this.save(); });
-      }
-      editor.setValue(this.source);
-      editor.focus();
-    },
-
-    editorOffset(pos, value) {
-      const lines = value.split('\n');
-      let off = 0;
-      for (let i = 0; i < pos.lineNumber - 1 && i < lines.length; i++) off += lines[i].length + 1;
-      return off + (pos.column - 1);
-    },
-
-    selectedEditorText() {
-      if (!editor) return '';
-      const sel = editor.getSelection();
-      const start = sel ? sel.active : editor.getPosition();
-      const end = sel ? sel.anchor : start;
-      const first = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column <= end.column) ? start : end;
-      const last = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column > end.column) ? end : start;
-      const value = editor.getValue();
-      const startOff = this.editorOffset(first, value);
-      const endOff = this.editorOffset(last, value);
-      return value.slice(startOff, endOff);
-    },
-
-    editorRange() {
-      const sel = editor.getSelection();
-      const start = sel ? sel.active : editor.getPosition();
-      const end = sel ? sel.anchor : start;
-      const first = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column <= end.column) ? start : end;
-      const last = start.lineNumber < end.lineNumber || (start.lineNumber === end.lineNumber && start.column > end.column) ? end : start;
-      return {
-        startLineNumber: first.lineNumber,
-        startColumn: first.column,
-        endLineNumber: last.lineNumber,
-        endColumn: last.column,
-      };
-    },
 
     flash(text) {
       this.msg = text;
@@ -213,41 +252,17 @@ window.viewEditor = function (cfg) {
     },
 
     async open(name) {
-      if (this.dirty && !confirm('Discard unsaved changes?')) return;
-      const r = await CMS_api(`api/views/read?name=${encodeURIComponent(name)}`);
-      if (!r.ok) return this.flash(r.error);
+      const r = await CMS_api(`api/views/show?name=${encodeURIComponent(name)}`);
+      if (!r.ok) {
+        this.error = r.error;
+        return this.flash(r.error);
+      }
       this.name = name;
-      this.source = r.source;
-      this.lastSaved = r.source;
-      this.dirty = false;
-      this.picked = null;
-      this.apply(r);
-      this.backups = r.backups;
-      await this.refresh();
-      this.syncEditor();
-    },
-
-    apply(r) {
-      this.errors = r.errors || [];
       this.fields = r.fields || [];
       this.values = r.values || {};
-      this.tags = r.tags || [];
-      this.vars = r.vars || [];
-    },
-
-    schedule() {
-      this.dirty = this.source !== this.lastSaved;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.refresh(), 400);
-    },
-
-    async refresh() {
-      const r = await CMS_api('api/views/draft', { name: this.name, source: this.source });
-      if (!r.ok) return this.flash(r.error);
-      this.apply(r);
-      this.parse = r.parse || null;
-      this.line = r.line || null;
-      if (r.html !== undefined && r.ok) this.showPreview(r.html);
+      this.byPos = r.byPos || {};
+      this.error = '';
+      this.showPreview(r.html || '');
     },
 
     showPreview(html) {
@@ -259,27 +274,9 @@ window.viewEditor = function (cfg) {
         const hl = doc.createElement('style');
         hl.textContent = '.cms-editable{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
         doc.head.appendChild(hl);
-        const rules = this.rules || {};
-        const isEditable = (node, attr) => {
-          const rule = rules[attr];
-          if (!rule) return false;
-          const tag = (node.tagName || '').toLowerCase();
-          const allow = Array.isArray(rule.allow) ? rule.allow : [];
-          const deny = Array.isArray(rule.deny) ? rule.deny : [];
-          return allow.includes(tag) || (!deny.includes(tag) && allow.length === 0);
-        };
         doc.querySelectorAll('[data-cms-pos]').forEach((el) => {
-          const add = (node) => {
-            const attrs = node.attributes;
-            if (attrs) {
-              for (let i = 0; i < attrs.length; i++) {
-                const name = attrs[i].name;
-                if (name && name.indexOf('data-') === 0 && name !== 'data-cms-pos' && isEditable(node, name)) { node.classList.add('cms-editable'); break; }
-              }
-            }
-            Array.from(node.children || []).forEach(add);
-          };
-          add(el);
+          const [view, pos] = el.getAttribute('data-cms-pos').split('@');
+          if (view === this.name && this.byPos[pos]) el.classList.add('cms-editable');
         });
         doc.addEventListener('click', (e) => {
           const el = e.target.closest('[data-cms-pos].cms-editable');
@@ -287,215 +284,216 @@ window.viewEditor = function (cfg) {
           e.preventDefault();
           e.stopPropagation();
           const [view, pos] = el.getAttribute('data-cms-pos').split('@');
-          if (view !== this.name) return this.flash(`This element comes from ${view}. Open that view to edit it.`);
-          this.pick(Number(pos));
+          if (view !== this.name) return;
+          this.openFieldModal(this.byPos[pos] || []);
         }, true);
       };
       frame.srcdoc = html;
     },
 
-    // ---- click an element in the preview: show only the data-* fields that fit its tag
-    pick(cpos) {
-      const t = this.tags.find((x) => x.cpos === cpos);
-      if (!t) return this.flash('Element not found in the source');
-      this.picked = t;
-      this.pickAttr = '';
-      this.pickKey = '';
-      try { this.openModal(t); } catch (e) { this.flash(e && e.message ? e.message : 'Error'); }
+    /** Save every value used by this view. Source stays in the code editor. */
+    async save() {
+      if (!this.fields.length) return this.flash('This view has no editable fields');
+      this.saving = true;
+      const failed = [];
+      let saved = 0;
+      for (const f of this.fields) {
+        const value = (this.values && this.values[f.key]) || f.key;
+        const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+        if (r.ok) saved++;
+        else failed.push(`${f.key}: ${r.error}`);
+      }
+      this.saving = false;
+      if (failed.length) return this.flash(failed.join(' · '));
+      this.flash(`Saved ${saved} field${saved === 1 ? '' : 's'}`);
+      await this.open(this.name);
     },
 
-    attrList() {
-      return this.picked ? Object.entries(this.picked.attrs) : [];
+    async afterFieldSave() { await this.open(this.name); },
+  };
+};
+
+// ------------------------------------------------------------ code editor (raw source)
+window.codeEditor = function (cfg) {
+  let editor = null;
+
+  return {
+    views: cfg.views,
+    lang: cfg.lang || 'en',
+    name: cfg.views[0] || '',
+    source: '', lastSaved: '', dirty: false,
+    tab: 'php',
+    assets: {
+      css: { exists: false, url: '', source: '' },
+      js:  { exists: false, url: '', source: '' },
+    },
+    assetLast: { css: '', js: '' },
+    errors: [], fields: [], vars: [], backups: [],
+    parse: null, line: null,
+    msg: '', timer: null,
+
+    init() { this.open(this.name); },
+
+    currentText() {
+      return this.tab === 'php' ? this.source : (this.assets[this.tab]?.source || '');
     },
 
-    addable() {
-      if (!this.picked) return [];
-      return this.picked.allowed.filter((a) => !(a in this.picked.attrs));
+    languageFor(tab) {
+      return tab === 'php' ? 'php' : (tab === 'css' ? 'css' : 'javascript');
     },
 
-    addAttr() {
-      const t = this.picked;
-      const key = this.pickKey.trim();
-      if (!t || !this.pickAttr || !key) return this.flash('Choose a field and enter its key');
-      if (/["<>]/.test(key)) return this.flash('The key cannot contain quotes or < >');
-      const at = t.cpos + 1 + t.name.length;
-      this.source = this.source.slice(0, at) + ` ${this.pickAttr}="${key}"` + this.source.slice(at);
-      this.picked = null;
-      this.dirty = true;
-      this.refresh();
-      this.flash('Field added');
+    syncDirty() {
+      const assetsDirty = ['css', 'js'].some(t => (this.assets[t]?.source || '') !== (this.assetLast[t] || ''));
+      this.dirty = this.source !== this.lastSaved || assetsDirty;
     },
 
-    removeAttr(attr) {
-      const t = this.picked;
-      if (!t) return;
-      const end = this.source.indexOf('>', t.cpos);
-      const seg = this.source.slice(t.cpos, end + 1);
-      const re = new RegExp(`\\s${attr}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i');
-      this.source = this.source.slice(0, t.cpos) + seg.replace(re, '') + this.source.slice(end + 1);
-      this.picked = null;
-      this.dirty = true;
-      this.refresh();
+    switchTab(tab) {
+      this.tab = tab;
+      clearTimeout(this.timer);
+      this.$nextTick(() => this.syncEditor());
     },
 
-    // ---- editing helpers
-    insert(text) {
-      if (!editor) return this.flash('Editor not ready');
-      const sel = editor.getSelection();
-      const start = sel ? sel.active : editor.getPosition();
-      const end = sel ? sel.anchor : start;
-      const range = {
-        startLineNumber: Math.min(start.lineNumber, end.lineNumber),
-        startColumn: Math.min(start.column, end.column),
-        endLineNumber: Math.max(start.lineNumber, end.lineNumber),
-        endColumn: Math.max(start.column, end.column),
+    relayout() {
+      const host = this.$refs.code;
+      if (editor && host && host.clientWidth && host.clientHeight) editor.layout();
+    },
+
+    syncEditor() {
+      if (!this.$refs.code || !window.monaco) return;
+      if (this.tab !== 'php' && !this.assets[this.tab]?.exists) return;
+      const host = this.$refs.code;
+      if (!editor) {
+        editor = window.monaco.editor.create(host, {
+          value: this.currentText(),
+          language: this.languageFor(this.tab),
+          theme: 'vs',
+          automaticLayout: false,
+          minimap: { enabled: true },
+          fontSize: 13,
+        });
+        editor.onDidChangeModelContent(() => {
+          const text = editor.getValue();
+          if (this.tab === 'php') this.source = text;
+          else this.assets[this.tab].source = text;
+          this.schedule();
+        });
+        editor.addCommand(window.monaco.editor.KeyMod.CtrlCmd | window.monaco.editor.KeyCode.KeyS, () => { this.save(); });
+      }
+      window.monaco.editor.setModelLanguage(editor.getModel(), this.languageFor(this.tab));
+      editor.setValue(this.currentText());
+      editor.layout();
+      editor.focus();
+    },
+
+    flash(text) {
+      this.msg = text;
+      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
+    },
+
+    async open(name) {
+      if (this.dirty && !confirm('Discard unsaved changes?')) return;
+      const r = await CMS_api(`api/code/read?name=${encodeURIComponent(name)}`);
+      if (!r.ok) return this.flash(r.error);
+      this.name = name;
+      this.source = r.source;
+      this.lastSaved = r.source;
+      this.assets = {
+        css: { exists: !!(r.assets?.css?.exists), url: r.assets?.css?.url || '', source: r.assets?.css?.source || '' },
+        js:  { exists: !!(r.assets?.js?.exists),  url: r.assets?.js?.url  || '', source: r.assets?.js?.source  || '' },
       };
-      editor.executeEdits('insert', [{ range, text }]);
-      this.source = editor.getValue();
-      this.schedule();
+      this.assetLast = { css: this.assets.css.source, js: this.assets.js.source };
+      this.tab = 'php';
+      this.syncDirty();
+      this.apply(r);
+      this.backups = r.backups;
+      await this.refresh();
+      this.$nextTick(() => this.syncEditor());
     },
 
-    insertVar(v) { this.insert(`<?= e($${v}) ?>`); },
+    apply(r) {
+      this.errors = r.errors || [];
+      this.fields = r.fields || [];
+      this.vars = r.vars || [];
+    },
 
-    wrapT() {
-      if (!editor) return this.flash('Editor not ready');
-      const selected = this.selectedEditorText();
-      if (!selected) return this.flash('Select the text to translate first');
-      if (/[<>]/.test(selected)) return this.flash('Select plain text, not HTML');
-      const escaped = selected.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      this.insert(`<?= __('${escaped}') ?>`);
+    schedule() {
+      this.syncDirty();
+      if (this.tab !== 'php') return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.refresh(), 400);
+    },
+
+    async refresh() {
+      const r = await CMS_api('api/code/draft', { name: this.name, source: this.source });
+      if (!r.ok) return this.flash(r.error);
+      this.apply(r);
+      this.parse = r.parse || null;
+      this.line = r.line || null;
     },
 
     goto(line) {
       if (!editor) return this.flash('Editor not ready');
-      const value = editor.getValue();
-      const lines = value.split('\n');
-      let off = 0;
-      for (let i = 0; i < line - 1 && i < lines.length; i++) off += lines[i].length + 1;
-      let lineStart = 0;
-      for (let i = 0; i < line - 1 && i < lines.length; i++) lineStart += (lines[i] || '').length + 1;
-      editor.setPosition({ lineNumber: line, column: off - lineStart + 1 });
+      editor.setPosition({ lineNumber: line, column: 1 });
       editor.revealLineInCenter(line);
+      editor.focus();
     },
 
-    openModal(t) {
-      if (!t) { this.flash('Element not found'); return; }
-      const attrs = t.attrs || {};
-      const list = Object.keys(attrs).filter((a) => this.rules[a]);
-      if (!list.length) return this.flash('No editable fields on this element');
-      this.modalFields = list.map((a) => ({ attr: a, key: attrs[a] }));
-      this.modalIndex = 0;
-      this.loadModalField();
-      this.modalErr = '';
-      this.modalOpen = true;
-    },
-
-    loadModalField() {
-      const f = this.modalFields[this.modalIndex];
-      if (!f) return;
-      const rule = this.rules[f.attr] || {};
-      f.kind = rule.kind || 'text';
-      this.modalValue = (this.values && this.values[f.key]) ? this.values[f.key] : f.key;
-      this.modalRich = f.kind === 'rich';
-      if (this.modalRich) this.$nextTick(() => this.mountModalQuill());
-    },
-
-    mountModalQuill() {
-      if (!this.$refs.modalQuill) return;
-      if (this._modalQuill) {
-        this._modalQuill.clipboard.dangerouslyPasteHTML(this.modalValue || '');
-        return;
-      }
-      this._modalQuill = new Quill(this.$refs.modalQuill, {
-        theme: 'snow',
-        modules: { toolbar: [['bold', 'italic', 'underline'], [{ list: 'bullet' }, { list: 'ordered' }], ['link'], ['clean']] },
-      });
-      this._modalQuill.clipboard.dangerouslyPasteHTML(this.modalValue || '');
-    },
-
-    toggleModalRich() {
-      if (this.modalRich) {
-        if (this._modalQuill) this.modalValue = this._modalQuill.root.innerHTML;
-        this.modalRich = false;
-      } else {
-        this.modalRich = true;
-        this.$nextTick(() => this.mountModalQuill());
-      }
-    },
-    modalPrev() { if (this.modalIndex > 0) { this.modalIndex--; this.loadModalField(); } },
-    modalNext() { if (this.modalIndex < this.modalFields.length - 1) { this.modalIndex++; this.loadModalField(); } },
-
-    async saveModal() {
-      const f = this.modalFields[this.modalIndex];
-      if (!f) return;
-      const value = this.modalRich && this._modalQuill ? this._modalQuill.root.innerHTML : this.modalValue;
-      this.modalSaving = true;
-      this.modalErr = '';
-      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
-      this.modalSaving = false;
-      if (!r.ok) { this.modalErr = r.error; return; }
-      this.values[f.key] = value;
-      this.flash('Saved');
-      await this.refresh();
-    },
-
-    async uploadModal(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch(`${CMS.base}/admin/api/upload`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
-        body: fd,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
-      this.modalValue = data.path;
-    },
-    setW(w) { this.width = w; },
-
-    toggleRtl() {
-      this.rtl = !this.rtl;
-      const doc = this.$refs.frame.contentDocument;
-      if (doc) doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
-    },
-
-    drag(ev) {
-      const frame = this.$refs.frame;
-      const startX = ev.clientX;
-      const startW = frame.getBoundingClientRect().width;
-      const move = (e) => { this.width = Math.max(320, Math.round(startW + (e.clientX - startX))); };
-      const up = () => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-    },
-
-    // ---- save and history
     async save() {
-      const r = await CMS_api('api/views/save', { name: this.name, source: this.source });
+      if (this.tab === 'php') return this.saveCode();
+      return this.saveAsset();
+    },
+
+    async saveCode() {
+      const r = await CMS_api('api/code/save', { name: this.name, source: this.source });
       if (!r.ok) {
         this.apply({ errors: r.errors || this.errors });
         return this.flash(r.error);
       }
       this.lastSaved = this.source;
-      this.dirty = false;
+      this.syncDirty();
       this.backups = r.backups;
       this.flash('Saved. A backup of the previous version is kept.');
     },
 
+    async saveAsset() {
+      const type = this.tab;
+      if (type === 'php') return;
+      const source = this.assets[type].source || '';
+      const r = await CMS_api('api/code/asset/save', { name: this.name, type, source });
+      if (!r.ok) return this.flash(r.error);
+      this.assets[type].exists = true;
+      this.assets[type].url = r.url;
+      this.assets[type].source = r.source;
+      this.assetLast[type] = r.source;
+      this.syncDirty();
+      this.flash(type.toUpperCase() + ' saved. A backup of the previous version is kept.');
+    },
+
+    async createAsset() {
+      const type = this.tab;
+      if (type === 'php') return;
+      const r = await CMS_api('api/code/asset/save', { name: this.name, type, source: this.assets[type].source || '' });
+      if (!r.ok) return this.flash(r.error);
+      this.assets[type].exists = true;
+      this.assets[type].url = r.url;
+      this.assets[type].source = r.source;
+      this.assetLast[type] = r.source;
+      this.syncDirty();
+      this.flash(type.toUpperCase() + ' file created');
+      this.$nextTick(() => this.syncEditor());
+    },
+
     async restore(file) {
       if (!confirm('Restore this version? The current file is backed up first.')) return;
-      const r = await CMS_api('api/views/restore', { name: this.name, file });
+      const r = await CMS_api('api/code/restore', { name: this.name, file });
       if (!r.ok) return this.flash(r.error);
+      this.tab = 'php';
       this.source = r.source;
       this.lastSaved = r.source;
-      this.dirty = false;
+      this.syncDirty();
       this.backups = r.backups;
       await this.refresh();
+      this.$nextTick(() => this.syncEditor());
       this.flash('Version restored');
     },
   };

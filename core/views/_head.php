@@ -1,3 +1,12 @@
+<?php
+$navPath = \Novel\Core\Router::$currentPath ?? '/';
+$sideAttrs = static function (string $path) use ($navPath): string {
+    $active = $path === '/admin'
+        ? $navPath === '/admin'
+        : ($navPath === $path || str_starts_with($navPath, $path . '/'));
+    return 'class="side-link' . ($active ? ' active' : '') . '"' . ($active ? ' aria-current="page"' : '');
+};
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,7 +15,9 @@
 <meta name="robots" content="noindex">
 <title><?= e($title ?? 'Admin') ?> · <?= e(config('app_name')) ?></title>
 <link rel="stylesheet" href="<?= e(asset('admin/admin.css')) ?>">
+<?php if (($bodyClass ?? '') === 'admin code'): ?>
 <link rel="stylesheet" href="https://unpkg.com/monaco-editor@0.52.2/min/vs/editor/editor.main.css">
+<?php endif ?>
 <link rel="stylesheet" href="<?= e(asset('vendor/quill.snow.css')) ?>">
 <script>window.CMS = <?= json_encode(['base' => base_url(), 'csrf' => csrf_token()], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 </head>
@@ -21,9 +32,12 @@
   </div>
   <?php if (\Novel\Core\Auth::check()): $u = \Novel\Core\Auth::user(); ?>
     <nav class="side-nav">
-      <a href="<?= e(url('admin')) ?>" class="side-link"><span class="side-icon">🏠</span><span class="side-label">Dashboard</span></a>
-      <a href="<?= e(url('admin/lang')) ?>" class="side-link"><span class="side-icon">🌐</span><span class="side-label">Translations</span></a>
-      <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?><a href="<?= e(url('admin/views')) ?>" class="side-link"><span class="side-icon">🎨</span><span class="side-label">Views</span></a><?php endif ?>
+      <a href="<?= e(url('admin')) ?>" <?= $sideAttrs('/admin') ?>><span class="side-icon">🏠</span><span class="side-label">Dashboard</span></a>
+      <a href="<?= e(url('admin/lang')) ?>" <?= $sideAttrs('/admin/lang') ?>><span class="side-icon">🌐</span><span class="side-label">Translations</span></a>
+      <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?>
+        <a href="<?= e(url('admin/views')) ?>" <?= $sideAttrs('/admin/views') ?>><span class="side-icon">🎨</span><span class="side-label">View editor</span></a>
+        <a href="<?= e(url('admin/code')) ?>" <?= $sideAttrs('/admin/code') ?>><span class="side-icon">💻</span><span class="side-label">Code editor</span></a>
+      <?php endif ?>
       <a href="<?= e(url('en')) ?>" class="side-link" target="_blank" rel="noopener"><span class="side-icon">↗</span><span class="side-label">View site</span></a>
     </nav>
     <div class="side-user">

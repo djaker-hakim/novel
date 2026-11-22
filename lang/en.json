@@ -19,7 +19,7 @@
     "CTA title": "Ready to build it right?",
     "CTA text": "Start creating your own pages with the view editor.",
     "Contact us": "Contact us",
-    "About us": "About us",
+    "About us": "<p>About us</p>",
     "About intro": "We are a small team building tools for content creators.",
     "About body": "<p>Novel is a lightweight CMS with a visual view editor and a translation manager. Designers can edit templates, editors can update text and images, and everything stays in sync.</p>",
     "Years of experience": "Years of experience",

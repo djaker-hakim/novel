@@ -1,6 +1,7 @@
 <?php
 use Novel\Controllers\AdminController;
 use Novel\Controllers\AuthController;
+use Novel\Controllers\CodeEditorController;
 use Novel\Controllers\LangEditorController;
 use Novel\Controllers\PageController;
 use Novel\Controllers\ViewEditorController;
@@ -28,16 +29,23 @@ $router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) 
     $r->post('/api/upload', [LangEditorController::class, 'upload']);
 });
 
-// view editor: designers only
+// code editor: designers only (raw PHP source + backups)
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/code', [CodeEditorController::class, 'index']);
+    $r->get('/api/code', [CodeEditorController::class, 'files']);
+    $r->get('/api/code/read', [CodeEditorController::class, 'read']);
+    $r->post('/api/code/draft', [CodeEditorController::class, 'draft']);
+    $r->post('/api/code/save', [CodeEditorController::class, 'save']);
+    $r->post('/api/code/asset/save', [CodeEditorController::class, 'saveAsset']);
+    $r->get('/api/code/backups', [CodeEditorController::class, 'backups']);
+    $r->post('/api/code/restore', [CodeEditorController::class, 'restore']);
+    $r->get('/code/preview', [CodeEditorController::class, 'preview']);
+});
+
+// view editor: designers only (editable field values, no source writes)
 $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/views', [ViewEditorController::class, 'index']);
-    $r->get('/api/views', [ViewEditorController::class, 'files']);
-    $r->get('/api/views/read', [ViewEditorController::class, 'read']);
-    $r->post('/api/views/draft', [ViewEditorController::class, 'draft']);
-    $r->post('/api/views/save', [ViewEditorController::class, 'save']);
-    $r->get('/api/views/backups', [ViewEditorController::class, 'backups']);
-    $r->post('/api/views/restore', [ViewEditorController::class, 'restore']);
-    $r->get('/views/preview', [ViewEditorController::class, 'preview']);
+    $r->get('/api/views/show', [ViewEditorController::class, 'show']);
 });
 
 // ---------------------------------------------------------------- site
