@@ -1,0 +1,366 @@
+# AGENTS.md
+
+Orientation file for an AI/code agent with no prior context. Read this first; it describes the committed application state and the editor split. Prefer opening the named files when making changes instead of scanning the whole tree.
+
+---
+
+## 1. What this project is
+
+**Novel** is a small PHP 8.2 CMS/framework for shared hosting.
+
+- No database. All state is flat files under `lang/`, `storage/` and `public/`.
+- Composer provides autoloading only; there is no asset build step.
+- Three admin editors: translations, visual view fields, and raw code.
+- Roles: `designer` (everything) and `editor` (translations only). Designers pass every role check in `Auth::hasRole()`.
+- Languages come from `config.php`: `en`, `fr`, `ar`; `ar` is RTL; default is `en`.
+
+Core files:
+- `config.php` — app settings (`langs`, `rtl`, `backups`, `per_page`, upload limits, `debug`).
+- `core/bootstrap.php` — defines `ROOT`, `STORAGE`, `VIEWS`, `LANG_DIR`, `PUBLIC_DIR`, loads config/autoloader, sets error handler.
+- `public/index.php` — the only application entry point.
+- `routes.php` — every route.
+- `composer.json` — PSR-4 for `Novel\Controllers\` and `Novel\Middleware\`, classmap for `core/`, helpers from `core/functions.php`.
+
+---
+
+## 2. Directory map
+
+```text
+controllers/            Page + admin controllers.
+  ViewSourceController  Shared read/render/analysis for both designer editors. Never writes source.
+  ViewEditorController  Visual field-value editor only. No source-write route.
+  CodeEditorController  Raw PHP source, CSS/JS tabs, validation, backups, restore.
+  PreviewData.php       Sample variables for previewing each view.
+  LangEditorController  Translation JSON CRUD, sync, image upload.
+
+core/
+  Auth/                 Session, CSRF, password auth, login throttling.
+  Http/                 Request, Response, Router, HttpException.
+  I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
+  Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
+  View/Validator.php    Canonical editable data-* field rules.
+  View/ViewScanner.php  Parses templates without executing them; finds fields/keys/tags.
+  View/Sanitizer.php    HTML whitelist, plain escaping, link scheme filtering.
+  View/View.php         Rendering, layouts, preview instrumentation/caching.
+  views/                Built-in admin screens + _head/_foot partials.
+  bootstrap.php         Bootstrap constants/config/autoload.
+  functions.php         Global helpers including view_asset_path().
+
+middleware/             Auth, Role, CSRF, Lang route middleware.
+views/                  Public templates: home.php, about.php, contact.php, layouts/, partials/, errors/.
+public/
+  index.php             Front controller.
+  assets/admin/         admin.css + admin.js.
+  assets/vendor/        Local Quill, Alpine; Monaco is loaded from CDN.
+  assets/views/         Per-view CSS/JS companions (.gitkeep only in committed state).
+  uploads/              User uploads, year/month folders.
+lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
+storage/                users.json, cache/, backups/, sessions/.
+tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path.
+routes.php              Route table only.
+serve.php               Built-in dev server wrapper.
+server-router.php       Static-file passthrough for the dev server.
+.htaccess               Blocks source folders; forwards requests into public/.
+```
+
+---
+
+## 3. Request lifecycle
+
+1. Every request hits `public/index.php` (via `.htaccess` or `server-router.php`).
+2. It requires `core/bootstrap.php`, creates `Router`, registers middleware aliases:
+   - `auth` → `AuthMiddleware`
+   - `role` → `RoleMiddleware`
+   - `csrf` → `CsrfMiddleware`
+   - `lang` → `LangMiddleware`
+3. `csrf` is global middleware. Every POST/PUT/PATCH/DELETE needs a valid token.
+4. `routes.php` registers routes.
+5. `Router::handle(Request::capture())`:
+   - sets `Router::$currentPath`,
+   - matches method + path,
+   - extracts `{param}` values into `$request->params`,
+   - wraps middleware in order: global `csrf` → group `auth`/`role` → route `lang`,
+   - calls `[Controller::class, 'method']($request)`,
+   - converts `Response`, array (JSON) or string into a `Response`.
+6. `Response::send()` adds security headers and echoes the body.
+
+Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`; otherwise it renders `core/views/error.php` (or `views/errors/<status>.php` for public pages). `config('debug')` controls raw error detail.
+
+---
+
+## 4. Route map
+
+### Admin auth
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/admin/login` | Login form / submit |
+| GET, POST | `/admin/setup` | Create first designer |
+| POST | `/admin/logout` | Logout |
+
+### `/admin` group — `auth`, `role:editor|designer`
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin` | `AdminController::index` dashboard |
+| GET | `/admin/lang` | `LangEditorController::index` |
+| GET | `/admin/lang/{lang}` | `LangEditorController::show` |
+| GET | `/admin/api/lang/{lang}` | `list` |
+| POST | `/admin/api/lang/{lang}/save` | `save` |
+| POST | `/admin/api/lang/{lang}/delete` | `delete` |
+| POST | `/admin/api/lang/{lang}/sync` | `sync` from view keys |
+| GET | `/admin/api/fields` | all declared fields |
+| POST | `/admin/api/upload` | image upload |
+
+### `/admin` group — `auth`, `role:designer` (code)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/code` | `CodeEditorController::index` |
+| GET | `/admin/api/code` | `files` |
+| GET | `/admin/api/code/read` | `read` source + analysis + assets + backups |
+| POST | `/admin/api/code/draft` | validate unsaved source |
+| POST | `/admin/api/code/save` | write PHP source |
+| POST | `/admin/api/code/asset/save` | write CSS/JS companion |
+| GET | `/admin/api/code/backups` | list backups |
+| POST | `/admin/api/code/restore` | restore a backup |
+| GET | `/admin/code/preview` | saved view as visitor sees it; no UI link |
+
+### `/admin` group — `auth`, `role:designer` (views)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/views` | `ViewEditorController::index` |
+| GET | `/admin/api/views/show` | fields + values + preview HTML only |
+
+### Public site
+| Method | Path |
+|---|---|
+| GET | `/` → redirect to default language |
+| GET | `/{lang}` |
+| GET | `/{lang}/about` |
+| GET, POST | `/{lang}/contact` |
+
+`{lang}` is constrained to the languages in `config.php`, so it cannot swallow `/admin`.
+
+---
+
+## 5. Storage and persistence
+
+### `Store` (`core/Storage/Store.php`)
+- `readJson()` returns `[]` on missing/invalid files.
+- `mutateJson($file, $fn, $group)` locks, backs up, writes a temp file, renames, invalidates opcache.
+- `writeText($file, $content, $group)` same pattern for plain text.
+- Backups live in `storage/backups/<group>/`, newest first, limited by `config('backups')` (10).
+- Consecutive identical saves do not create a duplicate of the newest backup.
+- Backup filenames are strict: `Ymd-His-xxxx.bak`; `backupPath()` validates this.
+
+### Translations (`lang/<code>.json`)
+- Flat `{ "source key": "translated value" }` map.
+- The key is the source text; missing translation falls back to the key itself.
+- `Lang::all()` caches a PHP array in `storage/cache/lang.<code>.php`.
+- Every write through `LangEditorController` calls `Lang::forget($lang)` to clear memo + cache.
+- `:placeholder` tokens in keys must be present in values; `Lang::placeholders()` enforces this on save.
+
+### Users
+- `storage/users.json`: `{ "name": { "hash": "...", "role": "designer|editor" } }`.
+- First account is created via `/admin/setup` and is a designer.
+- Passwords use `password_hash`; login uses a dummy hash for timing equalization.
+- 8 failed attempts per IP per 15 minutes are throttled via `storage/cache/login-<hash>.json`.
+
+---
+
+## 6. Rendering, i18n and field vocabulary
+
+### Rendering
+- `view('name', $data)` renders `views/<name>.php`; `layout('layouts/main', $data)` wraps it.
+- `View::core('name', $data)` renders admin screens from `core/views/`.
+- `partial('name', $data)` echoes a partial from the current base (`views/` or `core/views/`).
+- Public layout: `views/layouts/main.php` → `site.css` + Alpine.
+- Admin layout: `core/views/_head.php` and `_foot.php` → `admin.css`, `admin.js`, Quill; Monaco only when `bodyClass === 'admin code'`.
+- Active admin sidebar state comes from `Router::$currentPath`; Dashboard is active only on exact `/admin`.
+
+### Translation helper
+- `__('key', [':name' => $value])` → `Lang::get()`; placeholder values are escaped.
+- `text_dir()` returns `ltr`/`rtl` from the current locale.
+- `lang_url($lang)` swaps the first URL segment for another language.
+
+### Editable fields — single source of truth: `Validator::rules()`
+| Attribute | Tag allowed | Kind | Widget |
+|---|---|---|---|
+| `data-title` | `h1`–`h6` | `text` | Quill in the view editor modal |
+| `data-text` | `div`, `p` | `rich` | Quill only |
+| `data-img` | `img` | `image` | upload or path |
+| `data-href` | `a` | `link` | URL input |
+
+- `Validator::check($source)` reports illegal tags, missing keys and overlong keys.
+- `ViewScanner::fields($source)` returns static, valid fields only. PHP-dynamic attribute values are skipped.
+- `ViewScanner::keys()` finds `__('...')` keys in source; `allKeys()` scans `views/` + `controllers/`.
+- `ViewScanner::instrument()` adds `data-cms-pos="view@utf16offset"` for click-to-edit previews. **Offsets are UTF-16 for JavaScript, not byte offsets.**
+- `Sanitizer::plain()` escapes; `Sanitizer::html()` keeps a small whitelist (`p br b strong i em u a ul ol li h2 h3 blockquote`), strips attributes, allows only `http/https/mailto/tel` links and adds `rel="noopener noreferrer"`.
+- Quill 2 bullet lists (`<ol data-list="bullet">`) are normalized to `<ul>` by the sanitizer.
+- All editor value saves go through `Sanitizer::html()` in `LangEditorController::save()`.
+
+### Adding a new editable field
+1. Add the rule in `core/View/Validator.php` (`label`, `kind`, `allow`).
+2. Check `ViewScanner::fields()` and `Validator::check()` behaviour.
+3. Add any new UI kind to `public/assets/admin/admin.js` and the docs/tests.
+4. Add sample data to `controllers/PreviewData.php` if the view depends on it.
+5. Run `vendor/bin/phpunit`.
+
+---
+
+## 7. Editors
+
+### `/admin/lang` — translations
+- Controllers/views: `LangEditorController.php`, `core/views/lang_editor.php`.
+- JS: `langEditor()` in `public/assets/admin/admin.js`.
+- Endpoints: list (paged, searchable), save, delete, sync from views, upload image.
+- Rich fields use a single Quill instance kept outside Alpine's reactive state.
+- Renaming a key only changes the selected language file; views are not rewritten.
+
+### `/admin/views` — visual field editor
+- Designer-only. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` + `CMS_fieldModal()` + `CMS_previewPane()` in `admin.js`.
+- `GET /admin/api/views/show` returns **only**:
+  - `name`, `fields`, `values`, `byPos`, `html`.
+- It never returns source, tags or backups, and has no source-write route.
+- Preview rendering:
+  - `ViewSourceController::render()` sets `View::$preview = ['overrides' => [$name => $source], 'seen' => []]`, sets `Lang::$raw = false`, renders with `PreviewData::for($name)`, then resets in `finally`.
+  - `View::resolve()` writes instrumented templates into `storage/cache/preview/`.
+- UI behaviour:
+  - Only fields from `Validator::rules()` are editable.
+  - Clicking a highlighted preview element opens the modern `.field-modal`.
+  - Text fields use Quill only; image and link fields use plain inputs.
+  - No Prev / `1 / 1` / Next pagination in the modal.
+  - `Panel` toggles the right sidebar (`sideOpen`, default `true`).
+  - `Save view` loops all fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. It saves **values only**, never source.
+  - Cross-link to code editor: `url('admin/code')`.
+
+### `/admin/code` — raw source editor
+- Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `admin.js`.
+- No preview section and no side panel in the UI. Backups/restore endpoints remain, but their UI was removed.
+- `read` returns:
+  - `source`, `analysis` fields (`errors`, `fields`, `values`, `keys`, `vars`, `tags`), `assets`, `backups`.
+  - `assets[type] = { exists, url, source }` for `css` and `js`.
+- `draft` validates unsaved source with `Validator::check()` + a render attempt; syntax errors come back as data.
+- `save` refuses data-* problems and PHP parse errors, then calls `Store::writeText()` with group `view-<name>`.
+- Runtime preview errors (e.g. missing sample variable) do not block a save.
+- Tabs: `PHP`, `CSS`, `JS`.
+  - Existence dot shown on CSS/JS tabs.
+  - Missing companion shows an empty state with **Create**.
+  - Save button label changes to `Save code` / `Save CSS` / `Save JS`.
+  - Dirty state is tracked per tab.
+- Monaco:
+  - Loaded only when `bodyClass === 'admin code'` (`_head.php` CSS, `_foot.php` loader/worker).
+  - `automaticLayout: false` to prevent the editor section growing; layout is explicit on tab switch, open/create/restore and window resize.
+  - `.split` has a definite height in `admin.css`; `.editor-host` uses `flex:1; min-height:0`.
+- Cross-link to view editor: `url('admin/views')`.
+
+**Important:** `url()` does **not** prepend `/admin`. Use `url('admin/views')` / `url('admin/code')`, not `url('/admin/views')`.
+
+---
+
+## 8. Per-view CSS/JS companions
+
+### `view_asset_path($name, $type)` in `core/functions.php`
+Returns:
+```php
+['path' => public/assets/views/<name>.<type>, 'url' => ..., 'exists' => bool]
+```
+
+Rules:
+- `$type` must be `css` or `js` (case-insensitive).
+- `$name` must be non-empty and match `^[A-Za-z0-9_/-]+$`.
+- Rejects names containing `...`, leading/trailing `/`, or `//`.
+- Parent folders are created automatically (including on read).
+- `asset()` appends `?v=<mtime>` when the file exists.
+
+Examples:
+- `view_asset_path('home', 'css')` → `public/assets/views/home.css`
+- `view_asset_path('shop/item', 'js')` → `public/assets/views/shop/item.js`
+
+### Saving
+- `POST /admin/api/code/asset/save` with `{ name, type, source }`.
+- `CodeEditorController::saveAsset()` calls `view_asset_path()`, then `Store::writeText()` with group `view-<name>-<type>`.
+- Creating an empty file is valid; that is how a new tab is added.
+- The response refreshes `exists`, `url`, `source` and backups.
+
+**Important:** companion files are editable in the code editor but are **not auto-injected** into rendered layouts. `views/layouts/main.php` has no hook for them. Add `<link>`/`<script>` tags manually if needed.
+
+---
+
+## 9. Frontend conventions
+
+- `CMS` global is injected in `_head.php`: `{ base, csrf }`.
+- `CMS_api(path, body)` in `admin.js`:
+  - no `body` → GET,
+  - with `body` → POST JSON,
+  - always sends `Accept: application/json` and `X-CSRF-TOKEN`,
+  - prefixes `${CMS.base}/admin/`,
+  - returns `{ ok: true, ...data }` or `{ ok: false, error, errors }`.
+- Alpine components:
+  - `langEditor(cfg)` — translation editor.
+  - `viewEditor(cfg)` — visual editor.
+  - `codeEditor(cfg)` — code editor.
+- Quill instances are declared with `let quill = null` outside the returned component so Alpine does not proxy them.
+- Admin CSS lives in `public/assets/admin/admin.css`; keep editor layout changes there.
+- No bundler/transpiler. Edit JS/CSS directly and re-check syntax.
+
+---
+
+## 10. Commands
+
+```bash
+composer install
+php serve.php            # http://127.0.0.1:8080
+php serve.php 8081       # custom port
+vendor/bin/phpunit       # or: composer test
+node --check public/assets/admin/admin.js
+php -l path/to/changed.php
+```
+
+Before finishing a change, run PHPUnit plus `node --check` on `admin.js` and `php -l` on changed PHP files.
+
+---
+
+## 11. Rules for agents
+
+1. Preserve role separation: editors may edit translations only; designers may use both editors. Keep designer-only routes under the designer group in `routes.php`.
+2. Never expose raw view source through `/admin/views` or its API.
+3. Keep `Validator::rules()` as the single definition of editable fields; update docs/tests when it changes.
+4. All editor writes must go through `Store` (locking + backups + atomic rename) and value writes through `Sanitizer`.
+5. All admin POSTs need CSRF. Use `CMS_api()` or `csrf_field()`.
+6. Escape output with `e()`; use `asset()`/`url()` helpers rather than hard-coded base paths.
+7. Do not reintroduce a preview pane or panel into `/admin/code`; those belong to `/admin/views`.
+8. Do not auto-load per-view CSS/JS unless explicitly requested.
+9. Avoid adding a database or build tooling; shared-hosting flat-file design is intentional.
+10. Update `README.md` and `tests/` when adding user-facing editor behaviour.
+
+---
+
+## 12. Known traps / gotchas
+
+- `url('admin/code')` → `/admin/code`; `url('/admin/code')` also works but project convention omits the leading slash.
+- `Router::$currentPath` drives active sidebar links; exact-match only for `/admin`.
+- `ViewScanner` byte offsets are for PHP; `cpos` values are UTF-16 for browser JS.
+- `View::$preview` is static and must always be reset in `finally`.
+- `Lang::$raw = true` shows source keys instead of translations; the preview resets it to `false`.
+- `Store::backup()` only dedupes against the newest backup.
+- Backup groups: PHP source = `view-<name>`, CSS/JS = `view-<name>-css` / `view-<name>-js`.
+- `/admin/code/preview` still exists but has no UI link.
+- Legacy view-editor source routes (`/api/views/read`, `/draft`, `/save`, `/backups`, `/restore`, `/views/preview`) were removed; use the `/api/code/*` equivalents.
+- Code editor JS still has unused `restore()`/`goto()` helpers after panel removal; no UI triggers them.
+- Monaco worker is loaded from unpkg; offline deployments need a local copy.
+- Quill CSS is loaded on all admin pages; Monaco CSS/JS only on `body.admin.code`.
+- `tests/ViewAssetPathTest.php` defines `ROOT` and `PUBLIC_DIR` itself when needed.
+
+---
+
+## 13. Where to start for common tasks
+
+| Task | Start here |
+|---|---|
+| Add/change a route | `routes.php`, then the controller and `_head.php`/`dashboard.php` if nav is needed |
+| Add an editable field | `core/View/Validator.php`, `core/View/ViewScanner.php`, `controllers/PreviewData.php`, tests |
+| Change visual editor UI | `core/views/view_editor.php`, `public/assets/admin/admin.js`, `admin.css` |
+| Change code editor UI | `core/views/code_editor.php`, `codeEditor()` in `admin.js`, `admin.css` |
+| Change asset validation | `core/functions.php` (`view_asset_path`), `tests/ViewAssetPathTest.php` |
+| Debug save/backups | `core/Storage/Store.php` and the controller's `save*` method |
+| Debug translations | `core/I18n/Lang.php`, `LangEditorController.php`, `lang/<code>.json` |
+| Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
