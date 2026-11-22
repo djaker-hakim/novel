@@ -11,6 +11,10 @@
 /storage/backups/
 /public/uploads/
 
+# Per-view companion assets (keep the directory tracked)
+/public/assets/views/*
+!/public/assets/views/.gitkeep
+
 # OS / editor
 .DS_Store
 Thumbs.db
