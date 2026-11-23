@@ -1,5 +1,6 @@
 <?php
 namespace Novel\Controllers;
+use Novel\Core\EditorPreferences;
 use Novel\Core\Lang;
 use Novel\Core\Request;
 use Novel\Core\Response;
@@ -15,10 +16,12 @@ class ViewEditorController extends ViewSourceController
 {
     public function index(Request $r): Response
     {
+        $views = ViewScanner::viewNames();
         return new Response(View::core('view_editor', [
-            'views' => ViewScanner::viewNames(),
+            'views' => $views,
             'rules' => Validator::rules(),
             'lang'  => config('default_lang'),
+            'prefs' => EditorPreferences::for('views', $views),
         ]));
     }
 

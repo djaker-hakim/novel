@@ -30,11 +30,13 @@ controllers/            Page + admin controllers.
   ViewSourceController  Shared read/render/analysis for both designer editors. Never writes source.
   ViewEditorController  Visual field-value editor only. No source-write route.
   CodeEditorController  Raw PHP source, CSS/JS tabs, validation, backups, restore.
+  EditorPreferencesController  Saves whitelisted editor UI state into the session.
   PreviewData.php       Sample variables for previewing each view.
   LangEditorController  Translation JSON CRUD, sync, image upload.
 
 core/
   Auth/                 Session, CSRF, password auth, login throttling.
+  EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
   Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
@@ -56,7 +58,7 @@ public/
   uploads/              User uploads, year/month folders.
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
 storage/                users.json, cache/, backups/, sessions/.
-tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path.
+tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path, EditorPreferences.
 routes.php              Route table only.
 serve.php               Built-in dev server wrapper.
 server-router.php       Static-file passthrough for the dev server.
@@ -109,6 +111,11 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/lang/{lang}/sync` | `sync` from view keys |
 | GET | `/admin/api/fields` | all declared fields |
 | POST | `/admin/api/upload` | image upload |
+
+### `/admin` group — `auth`, `role:designer` (shared editor state)
+| Method | Path | Controller |
+|---|---|---|
+| POST | `/admin/api/prefs` | `EditorPreferencesController::save` |
 
 ### `/admin` group — `auth`, `role:designer` (code)
 | Method | Path | Controller |
@@ -164,6 +171,11 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Passwords use `password_hash`; login uses a dummy hash for timing equalization.
 - 8 failed attempts per IP per 15 minutes are throttled via `storage/cache/login-<hash>.json`.
 
+### Editor preferences
+- Stored in `$_SESSION['editor_prefs']` under `views` and `code`; session files live in `storage/sessions/`.
+- Never put unsaved source/text here. It is only UI state plus a view-name fallback.
+- `EditorPreferences::clean()` whitelists view names, widths (`full` or 320–2000px), booleans and code tabs.
+
 ---
 
 ## 6. Rendering, i18n and field vocabulary
@@ -208,6 +220,11 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 ## 7. Editors
 
+### Shared editor state
+- Both designer editors keep the selected view in the URL as `?view=<name>` via `CMS_initialEditorView()` / `CMS_editorState()` in `admin.js`. A valid URL param wins; otherwise the session fallback is used, then the first view.
+- Toolbar state (preview width, RTL, panel, active code tab) is saved through `POST /admin/api/prefs` into `$_SESSION['editor_prefs']`. Values are whitelisted by `EditorPreferences::clean()`; only view names from `ViewScanner::viewNames()` are accepted.
+- `?view=` is updated with `history.replaceState()`, so it always points at the current view without adding browser history entries. Unsaved source/text is never stored in the URL or session.
+
 ### `/admin/lang` — translations
 - Controllers/views: `LangEditorController.php`, `core/views/lang_editor.php`.
 - JS: `langEditor()` in `public/assets/admin/admin.js`.
@@ -229,7 +246,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - Text fields use Quill only; image and link fields use plain inputs.
   - No Prev / `1 / 1` / Next pagination in the modal.
   - The shared `.editor-bar` toolbar groups the view picker, preview size/RTL controls and actions. The 375 / 768 / Full media buttons, RTL and Panel all show an `.active` state (and `aria-pressed`); a custom width from dragging shows a `px` badge.
-  - `Panel` toggles the right sidebar (`sideOpen`, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
+  - `Panel` toggles the right sidebar (`sideOpen`, restored from session prefs, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
   - `Save view` loops all fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. It saves **values only**, never source.
 
 ### `/admin/code` — raw source editor

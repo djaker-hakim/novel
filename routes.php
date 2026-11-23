@@ -2,6 +2,7 @@
 use Novel\Controllers\AdminController;
 use Novel\Controllers\AuthController;
 use Novel\Controllers\CodeEditorController;
+use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
 use Novel\Controllers\PageController;
 use Novel\Controllers\ViewEditorController;
@@ -27,6 +28,11 @@ $router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) 
     $r->post('/api/lang/{lang}/sync', [LangEditorController::class, 'sync']);
     $r->get('/api/fields', [LangEditorController::class, 'fields']);
     $r->post('/api/upload', [LangEditorController::class, 'upload']);
+});
+
+// shared editor preferences: designers only (session-backed UI state)
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->post('/api/prefs', [EditorPreferencesController::class, 'save']);
 });
 
 // code editor: designers only (raw PHP source + backups)

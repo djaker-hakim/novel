@@ -1,5 +1,5 @@
 <?php partial('_head', ['title' => 'Code editor', 'bodyClass' => 'admin code']) ?>
-<div class="ve" x-data="codeEditor(<?= e(json_encode(['views' => $views, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" @resize.window="relayout()" x-cloak>
+<div class="ve" x-data="codeEditor(<?= e(json_encode(['views' => $views, 'lang' => $lang, 'prefs' => $prefs], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" @resize.window="relayout()" x-cloak>
   <section class="main">
     <div class="bar editor-bar">
       <div class="bar-col view-picker">

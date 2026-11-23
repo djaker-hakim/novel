@@ -55,17 +55,46 @@ window.CMS_flash = function () {
   };
 };
 
+// ---- editor state: the URL owns the selected view, the session owns UI preferences.
+window.CMS_initialEditorView = function (cfg) {
+  const views = Array.isArray(cfg.views) ? cfg.views : [];
+  const requested = new URLSearchParams(window.location.search).get('view');
+  if (requested && views.includes(requested)) return requested;
+  const saved = cfg.prefs && cfg.prefs.view;
+  if (saved && views.includes(saved)) return saved;
+  return views[0] || '';
+};
+
+window.CMS_editorState = function () {
+  return {
+    setViewParam(name) {
+      const url = new URL(window.location.href);
+      if (name) url.searchParams.set('view', name);
+      else url.searchParams.delete('view');
+      window.history.replaceState(window.history.state, '', url.toString());
+    },
+
+    savePrefs(editor, prefs) {
+      return CMS_api('api/prefs', { editor, prefs });
+    },
+  };
+};
+
 // ---- preview controls (view editor only)
 window.CMS_previewPane = function () {
   return {
     width: 'full', rtl: false,
 
-    setW(w) { this.width = w; },
+    setW(w) {
+      this.width = w;
+      if (typeof this.persist === 'function') this.persist();
+    },
 
     toggleRtl() {
       this.rtl = !this.rtl;
       const doc = this.$refs.frame.contentDocument;
       if (doc) doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
+      if (typeof this.persist === 'function') this.persist();
     },
 
     drag(ev) {
@@ -76,6 +105,7 @@ window.CMS_previewPane = function () {
       const up = () => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        if (typeof this.persist === 'function') this.persist();
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -268,16 +298,35 @@ window.viewEditor = function (cfg) {
     views: cfg.views,
     rules: cfg.rules,
     lang: cfg.lang || 'en',
-    name: cfg.views[0] || '',
+    name: CMS_initialEditorView(cfg),
     fields: [], values: {}, byPos: {},
-    sideOpen: false, saving: false,
+    saving: false,
     error: '',
 
     ...CMS_previewPane(),
     ...CMS_fieldModal(),
     ...CMS_flash(),
+    ...CMS_editorState(),
+
+    width: (cfg.prefs && cfg.prefs.width) || 'full',
+    rtl: !!(cfg.prefs && cfg.prefs.rtl),
+    sideOpen: !!(cfg.prefs && cfg.prefs.panel),
 
     init() { this.open(this.name); },
+
+    persist() {
+      return this.savePrefs('views', {
+        view: this.name,
+        width: this.width,
+        rtl: this.rtl,
+        panel: this.sideOpen,
+      });
+    },
+
+    togglePanel() {
+      this.sideOpen = !this.sideOpen;
+      this.persist();
+    },
 
     async open(name) {
       const r = await CMS_api(`api/views/show?name=${encodeURIComponent(name)}`);
@@ -286,11 +335,13 @@ window.viewEditor = function (cfg) {
         return this.flash(r.error, 'danger');
       }
       this.name = name;
+      this.setViewParam(name);
       this.fields = r.fields || [];
       this.values = r.values || {};
       this.byPos = r.byPos || {};
       this.error = '';
       this.showPreview(r.html || '');
+      this.persist();
     },
 
     showPreview(html) {
@@ -361,9 +412,9 @@ window.codeEditor = function (cfg) {
   return {
     views: cfg.views,
     lang: cfg.lang || 'en',
-    name: cfg.views[0] || '',
+    name: CMS_initialEditorView(cfg),
     source: '', lastSaved: '', dirty: false,
-    tab: 'php',
+    tab: (cfg.prefs && cfg.prefs.tab) || 'php',
     assets: {
       css: { exists: false, url: '', source: '' },
       js:  { exists: false, url: '', source: '' },
@@ -374,8 +425,13 @@ window.codeEditor = function (cfg) {
     timer: null,
 
     ...CMS_flash(),
+    ...CMS_editorState(),
 
     init() { this.open(this.name); },
+
+    persist() {
+      return this.savePrefs('code', { view: this.name, tab: this.tab });
+    },
 
     currentText() {
       return this.tab === 'php' ? this.source : (this.assets[this.tab]?.source || '');
@@ -392,6 +448,7 @@ window.codeEditor = function (cfg) {
 
     switchTab(tab) {
       this.tab = tab;
+      this.persist();
       clearTimeout(this.timer);
       this.$nextTick(() => this.syncEditor());
     },
@@ -440,12 +497,14 @@ window.codeEditor = function (cfg) {
         js:  { exists: !!(r.assets?.js?.exists),  url: r.assets?.js?.url  || '', source: r.assets?.js?.source  || '' },
       };
       this.assetLast = { css: this.assets.css.source, js: this.assets.js.source };
-      this.tab = 'php';
+      this.tab = this.tab === 'css' || this.tab === 'js' ? this.tab : 'php';
+      this.setViewParam(name);
       this.syncDirty();
       this.apply(r);
       this.backups = r.backups;
       await this.refresh();
       this.$nextTick(() => this.syncEditor());
+      this.persist();
     },
 
     apply(r) {
@@ -526,6 +585,7 @@ window.codeEditor = function (cfg) {
       const r = await CMS_api('api/code/restore', { name: this.name, file });
       if (!r.ok) return this.flash(r.error, 'danger');
       this.tab = 'php';
+      this.persist();
       this.source = r.source;
       this.lastSaved = r.source;
       this.syncDirty();

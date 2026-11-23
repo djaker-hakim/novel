@@ -24,6 +24,8 @@ Notifications appear as bottom-right toasts, coloured by type: success, error (d
 - `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; it never writes view source. The preview is read-only: links, forms and scripts do nothing, and clicking anything else shows "This element is not editable".
 - `/admin/code` — raw source editor for `views/*.php`, with PHP/CSS/JS tabs. Syntax-checked, backed up on save, with restore. This is where layout, `data-*` fields and PHP code are changed.
 
+Both editors keep the selected view in the URL (`/admin/views?view=about`). Toolbar state (preview width, RTL, panel, active code tab) and the last view are kept in the server session as a fallback. A `?view=` param wins on reload; otherwise the session value is used before the first view.
+
 Each view can have companion CSS/JS in `public/assets/views/<view>.css` and `<view>.js`. Nested view names map to nested folders, and the code editor shows a **Create** button for files that do not exist yet. `view_asset_path($name, $type)` resolves and validates these paths.
 
 ## Writing a page

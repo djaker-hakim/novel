@@ -1,6 +1,7 @@
 <?php
 namespace Novel\Controllers;
 
+use Novel\Core\EditorPreferences;
 use Novel\Core\HttpException;
 use Novel\Core\Request;
 use Novel\Core\Response;
@@ -18,9 +19,11 @@ class CodeEditorController extends ViewSourceController
 {
     public function index(Request $r): Response
     {
+        $views = ViewScanner::viewNames();
         return new Response(View::core('code_editor', [
-            'views' => ViewScanner::viewNames(),
+            'views' => $views,
             'lang'  => config('default_lang'),
+            'prefs' => EditorPreferences::for('code', $views),
         ]));
     }
 

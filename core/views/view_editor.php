@@ -1,5 +1,5 @@
 <?php partial('_head', ['title' => 'View editor', 'bodyClass' => 'admin views']) ?>
-<div class="ve visual" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
+<div class="ve visual" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang, 'prefs' => $prefs], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
     <div class="bar editor-bar">
       <div class="bar-col view-picker">
@@ -35,7 +35,7 @@
       </div>
 
       <div class="bar-col actions">
-        <button type="button" class="ghost panel-toggle" :class="{ active: sideOpen }" :aria-pressed="sideOpen ? 'true' : 'false'" :title="sideOpen ? 'Hide editable fields' : 'Show editable fields'" :aria-label="sideOpen ? 'Hide editable fields' : 'Show editable fields'" @click="sideOpen = !sideOpen">
+        <button type="button" class="ghost panel-toggle" :class="{ active: sideOpen }" :aria-pressed="sideOpen ? 'true' : 'false'" :title="sideOpen ? 'Hide editable fields' : 'Show editable fields'" :aria-label="sideOpen ? 'Hide editable fields' : 'Show editable fields'" @click="togglePanel()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
           <span>Panel</span>
         </button>
