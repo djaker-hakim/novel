@@ -22,6 +22,20 @@ $sideAttrs = static function (string $path) use ($navPath): string {
 <script>window.CMS = <?= json_encode(['base' => base_url(), 'csrf' => csrf_token()], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">
+<div id="cms-toasts" class="toasts" x-data="cmsToasts()" aria-live="polite" x-cloak>
+  <template x-for="t in items" :key="t.id">
+    <div class="toast" :class="'toast-' + t.kind"
+         x-transition:enter="toast-enter" x-transition:enter-start="toast-enter-start" x-transition:enter-end="toast-enter-end"
+         x-transition:leave="toast-leave" x-transition:leave-start="toast-leave-start" x-transition:leave-end="toast-leave-end">
+      <span class="toast-icon" x-text="icons[t.kind]" aria-hidden="true"></span>
+      <div class="toast-text">
+        <strong x-text="labels[t.kind]"></strong>
+        <span x-text="t.text"></span>
+      </div>
+      <button type="button" class="toast-close" @click="dismiss(t.id)" aria-label="Dismiss notification">×</button>
+    </div>
+  </template>
+</div>
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-brand">
     <a class="brand" href="<?= e(url('admin')) ?>">

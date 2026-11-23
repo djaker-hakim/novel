@@ -17,9 +17,11 @@ Run the tests with `vendor/bin/phpunit`.
 - **designer**: translations, the view editor (field values) and the code editor (templates and PHP).
 - **editor**: translations only.
 
+Notifications appear as bottom-right toasts, coloured by type: success, error (danger), warning and info.
+
 ## Editors
 - `/admin/lang` — edit the translation values in `lang/*.json`.
-- `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; it never writes view source.
+- `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; it never writes view source. The preview is read-only: links, forms and scripts do nothing, and clicking anything else shows "This element is not editable".
 - `/admin/code` — raw source editor for `views/*.php`, with PHP/CSS/JS tabs. Syntax-checked, backed up on save, with restore. This is where layout, `data-*` fields and PHP code are changed.
 
 Each view can have companion CSS/JS in `public/assets/views/<view>.css` and `<view>.js`. Nested view names map to nested folders, and the code editor shows a **Create** button for files that do not exist yet. `view_asset_path($name, $type)` resolves and validates these paths.

@@ -20,6 +20,41 @@ async function CMS_api(path, body) {
   return { ok: true, ...data };
 }
 
+// ---- shared notifications: one stack in the bottom-right of every admin screen.
+window.cmsToasts = function () {
+  return {
+    items: [], seq: 0,
+    labels: { success: 'Success', danger: 'Error', warning: 'Warning', info: 'Notice' },
+    icons: { success: '✓', danger: '!', warning: '!', info: 'i' },
+
+    show(text, type = 'info') {
+      const kind = Object.prototype.hasOwnProperty.call(this.labels, type) ? type : 'info';
+      const id = ++this.seq;
+      if (this.items.length >= 4) this.items.shift();
+      this.items.push({ id, text: String(text || ''), kind });
+      setTimeout(() => this.dismiss(id), kind === 'danger' ? 6000 : 4000);
+      return id;
+    },
+
+    dismiss(id) {
+      this.items = this.items.filter((t) => t.id !== id);
+    },
+  };
+};
+
+window.CMS_toast = function (text, type = 'info') {
+  const host = document.getElementById('cms-toasts');
+  const data = host && window.Alpine ? window.Alpine.$data(host) : null;
+  if (data) data.show(text, type);
+};
+
+// Shared by the editors; callers pass 'success', 'danger', 'warning' or 'info'.
+window.CMS_flash = function () {
+  return {
+    flash(text, type = 'info') { CMS_toast(text, type); },
+  };
+};
+
 // ---- preview controls (view editor only)
 window.CMS_previewPane = function () {
   return {
@@ -58,7 +93,7 @@ window.CMS_fieldModal = function () {
     modalValue: '', modalErr: '', modalSaving: false,
 
     openFieldModal(list) {
-      if (!list || !list.length) return this.flash('No editable fields on this element');
+      if (!list || !list.length) return this.flash('No editable fields on this element', 'warning');
       this.modalFields = list.map((f) => ({
         attr: f.attr,
         key: f.key,
@@ -99,7 +134,7 @@ window.CMS_fieldModal = function () {
       this.modalSaving = false;
       if (!r.ok) { this.modalErr = r.error; return; }
       this.values[f.key] = value;
-      this.flash('Saved');
+      this.flash('Saved', 'success');
       if (this.afterFieldSave) await this.afterFieldSave();
     },
 
@@ -127,21 +162,18 @@ window.langEditor = function (cfg) {
   return {
     lang: cfg.lang,
     q: '', filter: '', page: 1, pages: 1, total: 0, rows: [],
-    msg: '', err: '', saving: false,
+    err: '', saving: false,
     open: false, isNew: false, rich: false,
     form: { key: '', oldKey: '', value: '', kind: 'text' },
 
-    init() { this.load(); },
+    ...CMS_flash(),
 
-    flash(text) {
-      this.msg = text;
-      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
-    },
+    init() { this.load(); },
 
     async load() {
       const qs = new URLSearchParams({ q: this.q, filter: this.filter, page: this.page });
       const r = await CMS_api(`api/lang/${this.lang}?${qs}`);
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.rows = r.rows;
       this.total = r.total;
       this.pages = r.pages;
@@ -193,23 +225,23 @@ window.langEditor = function (cfg) {
       this.saving = false;
       if (!r.ok) { this.err = r.error; return; }
       this.open = false;
-      this.flash('Saved');
+      this.flash('Saved', 'success');
       this.load();
     },
 
     async del(r) {
       if (!confirm(`Delete "${r.key}" from ${this.lang}?`)) return;
       const x = await CMS_api(`api/lang/${this.lang}/delete`, { key: r.key });
-      if (!x.ok) return this.flash(x.error);
-      this.flash('Deleted');
+      if (!x.ok) return this.flash(x.error, 'danger');
+      this.flash('Deleted', 'success');
       this.load();
     },
 
     async sync() {
       const r = await CMS_api(`api/lang/${this.lang}/sync`, {});
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       const added = Object.values(r.added).reduce((a, b) => a + b, 0);
-      this.flash(added ? `Added ${added} missing keys` : 'Nothing missing');
+      this.flash(added ? `Added ${added} missing keys` : 'Nothing missing', added ? 'success' : 'info');
       this.load();
     },
 
@@ -238,24 +270,20 @@ window.viewEditor = function (cfg) {
     lang: cfg.lang || 'en',
     name: cfg.views[0] || '',
     fields: [], values: {}, byPos: {},
-    sideOpen: true, saving: false,
-    msg: '', error: '',
+    sideOpen: false, saving: false,
+    error: '',
 
     ...CMS_previewPane(),
     ...CMS_fieldModal(),
+    ...CMS_flash(),
 
     init() { this.open(this.name); },
-
-    flash(text) {
-      this.msg = text;
-      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
-    },
 
     async open(name) {
       const r = await CMS_api(`api/views/show?name=${encodeURIComponent(name)}`);
       if (!r.ok) {
         this.error = r.error;
-        return this.flash(r.error);
+        return this.flash(r.error, 'danger');
       }
       this.name = name;
       this.fields = r.fields || [];
@@ -272,28 +300,41 @@ window.viewEditor = function (cfg) {
         if (!doc) return;
         doc.documentElement.dir = this.rtl ? 'rtl' : 'ltr';
         const hl = doc.createElement('style');
-        hl.textContent = '.cms-editable{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer}';
+        hl.textContent = '.cms-editable{outline:2px dashed #2563eb !important;outline-offset:2px;background:rgba(37,99,235,.08) !important;border-radius:6px;cursor:pointer !important}a,button,input,textarea,select{cursor:default !important}';
         doc.head.appendChild(hl);
         doc.querySelectorAll('[data-cms-pos]').forEach((el) => {
           const [view, pos] = el.getAttribute('data-cms-pos').split('@');
           if (view === this.name && this.byPos[pos]) el.classList.add('cms-editable');
         });
-        doc.addEventListener('click', (e) => {
-          const el = e.target.closest('[data-cms-pos].cms-editable');
-          if (!el) return;
+
+        // The preview is read-only: stop every click before the page can follow a
+        // link or run its own handlers. Only declared fields open the edit modal.
+        const block = (e) => {
           e.preventDefault();
-          e.stopPropagation();
-          const [view, pos] = el.getAttribute('data-cms-pos').split('@');
-          if (view !== this.name) return;
-          this.openFieldModal(this.byPos[pos] || []);
+          e.stopImmediatePropagation();
+        };
+        doc.addEventListener('click', (e) => {
+          block(e);
+          const el = e.target && e.target.closest ? e.target.closest('[data-cms-pos].cms-editable') : null;
+          if (el) {
+            const [view, pos] = el.getAttribute('data-cms-pos').split('@');
+            if (view === this.name) {
+              this.openFieldModal(this.byPos[pos] || []);
+              return;
+            }
+          }
+          this.flash('This element is not editable', 'info');
         }, true);
+        doc.addEventListener('auxclick', block, true);
+        doc.addEventListener('submit', block, true);
+        doc.addEventListener('contextmenu', block, true);
       };
       frame.srcdoc = html;
     },
 
     /** Save every value used by this view. Source stays in the code editor. */
     async save() {
-      if (!this.fields.length) return this.flash('This view has no editable fields');
+      if (!this.fields.length) return this.flash('This view has no editable fields', 'warning');
       this.saving = true;
       const failed = [];
       let saved = 0;
@@ -304,8 +345,8 @@ window.viewEditor = function (cfg) {
         else failed.push(`${f.key}: ${r.error}`);
       }
       this.saving = false;
-      if (failed.length) return this.flash(failed.join(' · '));
-      this.flash(`Saved ${saved} field${saved === 1 ? '' : 's'}`);
+      if (failed.length) return this.flash(failed.join(' · '), 'danger');
+      this.flash(`Saved ${saved} field${saved === 1 ? '' : 's'}`, 'success');
       await this.open(this.name);
     },
 
@@ -330,7 +371,9 @@ window.codeEditor = function (cfg) {
     assetLast: { css: '', js: '' },
     errors: [], fields: [], vars: [], backups: [],
     parse: null, line: null,
-    msg: '', timer: null,
+    timer: null,
+
+    ...CMS_flash(),
 
     init() { this.open(this.name); },
 
@@ -385,15 +428,10 @@ window.codeEditor = function (cfg) {
       editor.focus();
     },
 
-    flash(text) {
-      this.msg = text;
-      setTimeout(() => { if (this.msg === text) this.msg = ''; }, 4000);
-    },
-
     async open(name) {
       if (this.dirty && !confirm('Discard unsaved changes?')) return;
       const r = await CMS_api(`api/code/read?name=${encodeURIComponent(name)}`);
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.name = name;
       this.source = r.source;
       this.lastSaved = r.source;
@@ -425,14 +463,14 @@ window.codeEditor = function (cfg) {
 
     async refresh() {
       const r = await CMS_api('api/code/draft', { name: this.name, source: this.source });
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.apply(r);
       this.parse = r.parse || null;
       this.line = r.line || null;
     },
 
     goto(line) {
-      if (!editor) return this.flash('Editor not ready');
+      if (!editor) return this.flash('Editor not ready', 'warning');
       editor.setPosition({ lineNumber: line, column: 1 });
       editor.revealLineInCenter(line);
       editor.focus();
@@ -447,12 +485,12 @@ window.codeEditor = function (cfg) {
       const r = await CMS_api('api/code/save', { name: this.name, source: this.source });
       if (!r.ok) {
         this.apply({ errors: r.errors || this.errors });
-        return this.flash(r.error);
+        return this.flash(r.error, 'danger');
       }
       this.lastSaved = this.source;
       this.syncDirty();
       this.backups = r.backups;
-      this.flash('Saved. A backup of the previous version is kept.');
+      this.flash('Saved. A backup of the previous version is kept.', 'success');
     },
 
     async saveAsset() {
@@ -460,33 +498,33 @@ window.codeEditor = function (cfg) {
       if (type === 'php') return;
       const source = this.assets[type].source || '';
       const r = await CMS_api('api/code/asset/save', { name: this.name, type, source });
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.assets[type].exists = true;
       this.assets[type].url = r.url;
       this.assets[type].source = r.source;
       this.assetLast[type] = r.source;
       this.syncDirty();
-      this.flash(type.toUpperCase() + ' saved. A backup of the previous version is kept.');
+      this.flash(type.toUpperCase() + ' saved. A backup of the previous version is kept.', 'success');
     },
 
     async createAsset() {
       const type = this.tab;
       if (type === 'php') return;
       const r = await CMS_api('api/code/asset/save', { name: this.name, type, source: this.assets[type].source || '' });
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.assets[type].exists = true;
       this.assets[type].url = r.url;
       this.assets[type].source = r.source;
       this.assetLast[type] = r.source;
       this.syncDirty();
-      this.flash(type.toUpperCase() + ' file created');
+      this.flash(type.toUpperCase() + ' file created', 'success');
       this.$nextTick(() => this.syncEditor());
     },
 
     async restore(file) {
       if (!confirm('Restore this version? The current file is backed up first.')) return;
       const r = await CMS_api('api/code/restore', { name: this.name, file });
-      if (!r.ok) return this.flash(r.error);
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.tab = 'php';
       this.source = r.source;
       this.lastSaved = r.source;
@@ -494,7 +532,7 @@ window.codeEditor = function (cfg) {
       this.backups = r.backups;
       await this.refresh();
       this.$nextTick(() => this.syncEditor());
-      this.flash('Version restored');
+      this.flash('Version restored', 'success');
     },
   };
 };

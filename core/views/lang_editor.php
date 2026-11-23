@@ -31,8 +31,6 @@
       <button type="button" class="ghost" @click="sync()">Sync from views</button>
       <span class="count" x-text="total + ' keys'"></span>
     </div>
-    <p class="msg" x-show="msg" x-text="msg"></p>
-
     <table class="grid">
       <thead><tr><th>Key (source text)</th><th>Translation · <span x-text="lang"></span></th><th></th></tr></thead>
       <tbody>

@@ -225,16 +225,17 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - `View::resolve()` writes instrumented templates into `storage/cache/preview/`.
 - UI behaviour:
   - Only fields from `Validator::rules()` are editable.
-  - Clicking a highlighted preview element opens the modern `.field-modal`.
+  - Preview is read-only: the iframe uses `sandbox="allow-same-origin"` (no scripts/forms), and a capture-phase click handler blocks navigation. Clicking a highlighted field opens the modern `.field-modal`; any other click raises an **info** toast "This element is not editable".
   - Text fields use Quill only; image and link fields use plain inputs.
   - No Prev / `1 / 1` / Next pagination in the modal.
-  - `Panel` toggles the right sidebar (`sideOpen`, default `true`).
+  - The shared `.editor-bar` toolbar groups the view picker, preview size/RTL controls and actions. The 375 / 768 / Full media buttons, RTL and Panel all show an `.active` state (and `aria-pressed`); a custom width from dragging shows a `px` badge.
+  - `Panel` toggles the right sidebar (`sideOpen`, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
   - `Save view` loops all fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. It saves **values only**, never source.
-  - Cross-link to code editor: `url('admin/code')`.
 
 ### `/admin/code` — raw source editor
 - Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `admin.js`.
 - No preview section and no side panel in the UI. Backups/restore endpoints remain, but their UI was removed.
+- Uses the same `.editor-bar` toolbar as the view editor: labelled view picker plus an icon save button whose label follows the active tab.
 - `read` returns:
   - `source`, `analysis` fields (`errors`, `fields`, `values`, `keys`, `vars`, `tags`), `assets`, `backups`.
   - `assets[type] = { exists, url, source }` for `css` and `js`.
@@ -250,7 +251,6 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - Loaded only when `bodyClass === 'admin code'` (`_head.php` CSS, `_foot.php` loader/worker).
   - `automaticLayout: false` to prevent the editor section growing; layout is explicit on tab switch, open/create/restore and window resize.
   - `.split` has a definite height in `admin.css`; `.editor-host` uses `flex:1; min-height:0`.
-- Cross-link to view editor: `url('admin/views')`.
 
 **Important:** `url()` does **not** prepend `/admin`. Use `url('admin/views')` / `url('admin/code')`, not `url('/admin/views')`.
 
@@ -298,6 +298,7 @@ Examples:
   - `langEditor(cfg)` — translation editor.
   - `viewEditor(cfg)` — visual editor.
   - `codeEditor(cfg)` — code editor.
+  - `cmsToasts()` — bottom-right toast host in `core/views/_head.php`; `CMS_toast(text, type)` pushes to it and the `CMS_flash()` mixin gives every editor `this.flash(text, type)`. Types: `success`, `danger`, `warning`, `info` (danger stays longest). There are no inline `.msg` paragraphs in the editor screens.
 - Quill instances are declared with `let quill = null` outside the returned component so Alpine does not proxy them.
 - Admin CSS lives in `public/assets/admin/admin.css`; keep editor layout changes there.
 - No bundler/transpiler. Edit JS/CSS directly and re-check syntax.

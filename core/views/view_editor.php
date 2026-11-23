@@ -1,30 +1,53 @@
 <?php partial('_head', ['title' => 'View editor', 'bodyClass' => 'admin views']) ?>
 <div class="ve visual" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
-    <div class="bar">
-      <div class="bar-col">
-        <label>View
-          <select x-model="name" @change="open(name)">
+    <div class="bar editor-bar">
+      <div class="bar-col view-picker">
+        <label for="viewSelect">View</label>
+        <div class="select-wrap">
+          <select id="viewSelect" x-model="name" @change="open(name)">
             <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
           </select>
-        </label>
+        </div>
       </div>
-      <div class="bar-col sizes">
-        <button type="button" @click="setW(375)">375</button>
-        <button type="button" @click="setW(768)">768</button>
-        <button type="button" @click="setW('full')">Full</button>
-        <button type="button" :class="{on: rtl}" @click="toggleRtl()">RTL</button>
+
+      <div class="bar-col media-group" role="group" aria-label="Preview size and direction">
+        <span class="bar-label">Preview</span>
+        <div class="segmented">
+          <button type="button" class="seg" :class="{ active: width === 375 }" :aria-pressed="width === 375 ? 'true' : 'false'" @click="setW(375)" title="Mobile · 375px">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            <span>375</span>
+          </button>
+          <button type="button" class="seg" :class="{ active: width === 768 }" :aria-pressed="width === 768 ? 'true' : 'false'" @click="setW(768)" title="Tablet · 768px">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            <span>768</span>
+          </button>
+          <button type="button" class="seg" :class="{ active: width === 'full' }" :aria-pressed="width === 'full' ? 'true' : 'false'" @click="setW('full')" title="Full width">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+            <span>Full</span>
+          </button>
+        </div>
+        <button type="button" class="seg rtl-toggle" :class="{ active: rtl }" :aria-pressed="rtl ? 'true' : 'false'" @click="toggleRtl()" title="Toggle right-to-left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>
+          <span>RTL</span>
+        </button>
+        <span class="custom-width" x-show="width !== 375 && width !== 768 && width !== 'full'" x-text="width + 'px'"></span>
       </div>
+
       <div class="bar-col actions">
-        <a class="link" href="<?= e(url('admin/code')) ?>">Edit code →</a>
-        <button type="button" @click="sideOpen = !sideOpen">Panel</button>
-        <button type="button" class="primary" @click="save()" :disabled="saving">Save view</button>
+        <button type="button" class="ghost panel-toggle" :class="{ active: sideOpen }" :aria-pressed="sideOpen ? 'true' : 'false'" :title="sideOpen ? 'Hide editable fields' : 'Show editable fields'" :aria-label="sideOpen ? 'Hide editable fields' : 'Show editable fields'" @click="sideOpen = !sideOpen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+          <span>Panel</span>
+        </button>
+        <button type="button" class="primary save-btn" @click="save()" :disabled="saving">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>
+          <span>Save view</span>
+        </button>
       </div>
     </div>
-    <p class="msg" x-show="msg" x-text="msg"></p>
     <div class="preview-only">
       <div class="frame-wrap">
-        <iframe x-ref="frame" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
+        <iframe x-ref="frame" sandbox="allow-same-origin" :style="{ width: width === 'full' ? '100%' : width + 'px' }" title="Preview"></iframe>
         <span class="handle" @pointerdown="drag($event)" title="Drag to resize"></span>
       </div>
     </div>
@@ -44,8 +67,11 @@
     <p class="hint" x-show="!fields.length">This view has no editable fields yet. Add a data-* field in the code editor first.</p>
   </aside>
 
-  <div class="modal field-modal" x-show="modalOpen" x-transition.opacity.duration.150ms @keydown.escape.window="modalOpen = false" @click.self="modalOpen = false" x-cloak>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fieldModalTitle" x-show="modalOpen" x-transition.scale.opacity.duration.180ms>
+  <div class="modal field-modal" x-show="modalOpen"
+       x-transition:enter="fm-enter" x-transition:enter-start="fm-enter-start" x-transition:enter-end="fm-enter-end"
+       x-transition:leave="fm-leave" x-transition:leave-start="fm-leave-start" x-transition:leave-end="fm-leave-end"
+       @keydown.escape.window="modalOpen = false" @click.self="modalOpen = false">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fieldModalTitle">
       <header class="dialog-head">
         <span class="dialog-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
