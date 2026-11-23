@@ -12,6 +12,8 @@ class ValidatorTest extends TestCase
         $this->assertArrayHasKey('data-text', Validator::rules());
         $this->assertArrayHasKey('data-img', Validator::rules());
         $this->assertArrayHasKey('data-href', Validator::rules());
+        $this->assertArrayHasKey('data-btn', Validator::rules());
+        $this->assertSame('input', Validator::rules()['data-btn']['kind']);
     }
 
     public function testAllowsDataTitleOnH1(): void
@@ -33,5 +35,12 @@ class ValidatorTest extends TestCase
     public function testDisallowDataImgOnDiv(): void
     {
         $this->assertFalse(Validator::allows('data-img', 'div'));
+    }
+
+    public function testAllowsDataBtnOnlyOnButton(): void
+    {
+        $this->assertTrue(Validator::allows('data-btn', 'button'));
+        $this->assertFalse(Validator::allows('data-btn', 'a'));
+        $this->assertFalse(Validator::allows('data-btn', 'div'));
     }
 }

@@ -120,7 +120,7 @@ window.CMS_fieldModal = function () {
 
   return {
     modalOpen: false, modalFields: [], modalIndex: 0,
-    modalValue: '', modalErr: '', modalSaving: false,
+    modalValue: '', modalHref: '', modalErr: '', modalSaving: false,
 
     openFieldModal(list) {
       if (!list || !list.length) return this.flash('No editable fields on this element', 'warning');
@@ -128,6 +128,11 @@ window.CMS_fieldModal = function () {
         attr: f.attr,
         key: f.key,
         kind: f.kind || (this.rules[f.attr] || {}).kind || 'text',
+        cpos: f.cpos,
+        inner: (f.attr === 'data-btn' || f.attr === 'data-href') && typeof this.fieldText === 'function'
+          ? this.fieldText(f)
+          : '',
+        href: f.attr === 'data-href' && typeof this.fieldHref === 'function' ? this.fieldHref(f) : '',
       }));
       this.modalIndex = 0;
       this.modalErr = '';
@@ -138,8 +143,17 @@ window.CMS_fieldModal = function () {
     loadModalField() {
       const f = this.modalFields[this.modalIndex];
       if (!f) return;
-      this.modalValue = (this.values && this.values[f.key]) ? this.values[f.key] : f.key;
-      if (f.kind !== 'image' && f.kind !== 'link') this.$nextTick(() => this.mountModalQuill());
+      const saved = this.values && this.values[f.key];
+      this.modalHref = '';
+      if (f.attr === 'data-btn') {
+        this.modalValue = f.inner || f.key;
+      } else if (f.attr === 'data-href') {
+        this.modalValue = f.inner || f.key;
+        this.modalHref = f.href || f.key;
+      } else {
+        this.modalValue = saved !== undefined && saved !== '' ? saved : f.key;
+      }
+      if (f.kind === 'rich' || f.kind === 'text') this.$nextTick(() => this.mountModalQuill());
     },
 
     mountModalQuill() {
@@ -156,14 +170,21 @@ window.CMS_fieldModal = function () {
     async saveModal() {
       const f = this.modalFields[this.modalIndex];
       if (!f) return;
-      const isText = f.kind !== 'image' && f.kind !== 'link';
-      const value = isText && quill ? quill.root.innerHTML : this.modalValue;
+      const useQuill = f.kind === 'rich' || f.kind === 'text';
+      const value = useQuill && quill ? quill.root.innerHTML : this.modalValue;
       this.modalSaving = true;
       this.modalErr = '';
-      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      let r;
+      if (f.attr === 'data-btn') {
+        r = await CMS_api('api/views/button', { name: this.name, cpos: f.cpos, value });
+      } else if (f.attr === 'data-href') {
+        r = await CMS_api('api/views/link', { name: this.name, cpos: f.cpos, text: this.modalValue, href: this.modalHref });
+      } else {
+        r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      }
       this.modalSaving = false;
       if (!r.ok) { this.modalErr = r.error; return; }
-      this.values[f.key] = value;
+      if (f.attr !== 'data-btn' && f.attr !== 'data-href') this.values[f.key] = value;
       this.flash('Saved', 'success');
       if (this.afterFieldSave) await this.afterFieldSave();
     },
@@ -328,6 +349,20 @@ window.viewEditor = function (cfg) {
       this.persist();
     },
 
+    fieldText(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      return el ? (el.textContent || '').trim() : '';
+    },
+
+    fieldHref(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      return el ? (el.getAttribute('href') || el.getAttribute('data-href') || '') : '';
+    },
+
     async open(name) {
       const r = await CMS_api(`api/views/show?name=${encodeURIComponent(name)}`);
       if (!r.ok) {
@@ -383,13 +418,14 @@ window.viewEditor = function (cfg) {
       frame.srcdoc = html;
     },
 
-    /** Save every value used by this view. Source stays in the code editor. */
+    /** Save translation-backed values. Button/link text is hardcoded from its modal. */
     async save() {
       if (!this.fields.length) return this.flash('This view has no editable fields', 'warning');
       this.saving = true;
       const failed = [];
       let saved = 0;
       for (const f of this.fields) {
+        if (f.attr === 'data-btn' || f.attr === 'data-href') continue; // hardcoded from their modals
         const value = (this.values && this.values[f.key]) || f.key;
         const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
         if (r.ok) saved++;

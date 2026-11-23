@@ -48,10 +48,12 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/code/preview', [CodeEditorController::class, 'preview']);
 });
 
-// view editor: designers only (editable field values, no source writes)
+// view editor: designers only (field values; button labels and links are written into the template)
 $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/views', [ViewEditorController::class, 'index']);
     $r->get('/api/views/show', [ViewEditorController::class, 'show']);
+    $r->post('/api/views/button', [ViewEditorController::class, 'saveButton']);
+    $r->post('/api/views/link', [ViewEditorController::class, 'saveLink']);
 });
 
 // ---------------------------------------------------------------- site

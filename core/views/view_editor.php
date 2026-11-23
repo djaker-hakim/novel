@@ -107,12 +107,21 @@
                 </div>
 
                 <div x-show="modalFields[modalIndex].kind === 'link'">
+                  <label>Link text
+                    <input type="text" x-model="modalValue" placeholder="Visible text">
+                  </label>
                   <label>URL
-                    <input type="url" x-model="modalValue" placeholder="/contact or https://...">
+                    <input type="text" x-model="modalHref" placeholder="/contact or https://...">
                   </label>
                 </div>
 
-                <div x-show="modalFields[modalIndex].kind !== 'image' && modalFields[modalIndex].kind !== 'link'">
+                <div x-show="modalFields[modalIndex].kind === 'input'">
+                  <label>Button text
+                    <input type="text" x-model="modalValue" placeholder="Button text">
+                  </label>
+                </div>
+
+                <div x-show="modalFields[modalIndex].kind === 'text' || modalFields[modalIndex].kind === 'rich'">
                   <label>Value</label>
                   <div x-ref="modalQuill" class="quill"></div>
                 </div>

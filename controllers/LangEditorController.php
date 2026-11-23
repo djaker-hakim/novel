@@ -215,7 +215,7 @@ class LangEditorController
         return Response::json(['ok' => true, 'path' => "$rel/$name", 'url' => url("$rel/$name")]);
     }
 
-    /** Which key is used as text, rich text, image or link, taken from the data-* attributes in the views. */
+    /** Which key is used as text, rich text, image, link or plain input, taken from the data-* attributes in the views. */
     private function kinds(): array
     {
         $out = [];

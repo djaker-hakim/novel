@@ -21,7 +21,7 @@ Notifications appear as bottom-right toasts, coloured by type: success, error (d
 
 ## Editors
 - `/admin/lang` — edit the translation values in `lang/*.json`.
-- `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; it never writes view source. The preview is read-only: links, forms and scripts do nothing, and clicking anything else shows "This element is not editable".
+- `/admin/views` — visual view editor. Click a highlighted element or pick a field to change its value. It can only edit the fields declared in `Validator::rules()`; raw source stays in the code editor, except that `data-btn` and `data-href` hardcode their edited text (and URL, for links) into the template. The preview is read-only: links, forms and scripts do nothing, and clicking anything else shows "This element is not editable".
 - `/admin/code` — raw source editor for `views/*.php`, with PHP/CSS/JS tabs. Syntax-checked, backed up on save, with restore. This is where layout, `data-*` fields and PHP code are changed.
 
 Both editors keep the selected view in the URL (`/admin/views?view=about`). Toolbar state (preview width, RTL, panel, active code tab) and the last view are kept in the server session as a fallback. A `?view=` param wins on reload; otherwise the session value is used before the first view.
@@ -37,7 +37,7 @@ Each view can have companion CSS/JS in `public/assets/views/<view>.css` and `<vi
 <img data-img="Hero image" src="<?= e(url(__('Hero image'))) ?>" alt="">
 ```
 The data-* value is the translation key. Only the fields in `Validator::rules()` are editable in the view editor, and each is allowed only on the right tag:
-`data-title` (h1–h6), `data-text` (div, p), `data-img` (img), `data-href` (a).
+`data-title` (h1–h6), `data-text` (div, p), `data-img` (img), `data-href` (a) and `data-btn` (button). `data-btn` edits the button label with a plain text input (no Quill) and hardcodes it into the button's inner text. `data-href` has two plain inputs: link text and URL; both are hardcoded into the `<a>` tag. Other fields save translation values.
 
 Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `controllers/PreviewData.php`.
 

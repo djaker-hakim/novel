@@ -16,7 +16,7 @@ class Validator
     private const BLOCK_TEXT = ['p', 'div', 'li', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'section',
         'article', 'aside', 'header', 'footer', 'main', 'dd', 'dt', 'figcaption'];
 
-    /** kind drives the widget in the lang editor: text | rich | image | link */
+    /** kind drives the widget in the editors: text/rich use Quill, image/link/input use plain inputs */
     public static function rules(): array
     {
         return [
@@ -27,7 +27,9 @@ class Validator
             'data-img'     => ['label' => 'Image',            'kind' => 'image', 'allow' => ['img'],
                                'hint' => 'Image upload. Only on <img>.'],
             'data-href'    => ['label' => 'Link address',     'kind' => 'link',  'allow' => ['a'],
-                               'hint' => 'Link URL. Only on <a>.'],
+                               'hint' => 'Link text and URL. Only on <a>.'],
+            'data-btn'     => ['label' => 'Button label',     'kind' => 'input', 'allow' => ['button'],
+                               'hint' => 'Button text. Only on <button>.'],
         ];
     }
 

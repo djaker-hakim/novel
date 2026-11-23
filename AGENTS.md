@@ -28,7 +28,7 @@ Core files:
 ```text
 controllers/            Page + admin controllers.
   ViewSourceController  Shared read/render/analysis for both designer editors. Never writes source.
-  ViewEditorController  Visual field-value editor only. No source-write route.
+  ViewEditorController  Visual field-value editor; rewrites button text and link text/href.
   CodeEditorController  Raw PHP source, CSS/JS tabs, validation, backups, restore.
   EditorPreferencesController  Saves whitelisted editor UI state into the session.
   PreviewData.php       Sample variables for previewing each view.
@@ -135,6 +135,8 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 |---|---|---|
 | GET | `/admin/views` | `ViewEditorController::index` |
 | GET | `/admin/api/views/show` | fields + values + preview HTML only |
+| POST | `/admin/api/views/button` | hardcode button inner text |
+| POST | `/admin/api/views/link` | hardcode link text and href |
 
 ### Public site
 | Method | Path |
@@ -199,7 +201,8 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | `data-title` | `h1`–`h6` | `text` | Quill in the view editor modal |
 | `data-text` | `div`, `p` | `rich` | Quill only |
 | `data-img` | `img` | `image` | upload or path |
-| `data-href` | `a` | `link` | URL input |
+| `data-href` | `a` | `link` | Link text + URL inputs (hardcoded) |
+| `data-btn` | `button` | `input` | Plain text input (no Quill) |
 
 - `Validator::check($source)` reports illegal tags, missing keys and overlong keys.
 - `ViewScanner::fields($source)` returns static, valid fields only. PHP-dynamic attribute values are skipped.
@@ -236,18 +239,20 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Designer-only. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` + `CMS_fieldModal()` + `CMS_previewPane()` in `admin.js`.
 - `GET /admin/api/views/show` returns **only**:
   - `name`, `fields`, `values`, `byPos`, `html`.
-- It never returns source, tags or backups, and has no source-write route.
+- It never returns source, tags or backups; its only source writes replace button text and link text/href.
 - Preview rendering:
   - `ViewSourceController::render()` sets `View::$preview = ['overrides' => [$name => $source], 'seen' => []]`, sets `Lang::$raw = false`, renders with `PreviewData::for($name)`, then resets in `finally`.
   - `View::resolve()` writes instrumented templates into `storage/cache/preview/`.
 - UI behaviour:
   - Only fields from `Validator::rules()` are editable.
+  - `data-btn` always starts from the button's inner text and saves it back into the template; other fields fall back to their key.
+  - `data-href` starts from the link's inner text and current href and saves both back into the template; other fields fall back to their key.
   - Preview is read-only: the iframe uses `sandbox="allow-same-origin"` (no scripts/forms), and a capture-phase click handler blocks navigation. Clicking a highlighted field opens the modern `.field-modal`; any other click raises an **info** toast "This element is not editable".
-  - Text fields use Quill only; image and link fields use plain inputs.
+  - `text` and `rich` fields use Quill; `image`, `link` (two inputs) and `input` fields use plain inputs.
   - No Prev / `1 / 1` / Next pagination in the modal.
   - The shared `.editor-bar` toolbar groups the view picker, preview size/RTL controls and actions. The 375 / 768 / Full media buttons, RTL and Panel all show an `.active` state (and `aria-pressed`); a custom width from dragging shows a `px` badge.
   - `Panel` toggles the right sidebar (`sideOpen`, restored from session prefs, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
-  - `Save view` loops all fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. It saves **values only**, never source.
+  - `Save view` loops translation-backed fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. `data-btn` and `data-href` are hardcoded from their modals, so they are skipped here.
 
 ### `/admin/code` — raw source editor
 - Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `admin.js`.

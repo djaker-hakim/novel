@@ -12,8 +12,8 @@ use Novel\Core\ViewScanner;
  * Shared view-source plumbing for the two designer screens.
  *
  * The code editor uses it to read/render/save raw templates. The view editor only
- * uses it to render a saved template and describe its editable fields; it has no
- * route that writes source.
+ * uses it to render a saved template and describe its editable fields, plus two
+ * narrow routes that rewrite button text and link text/href.
  */
 abstract class ViewSourceController
 {
