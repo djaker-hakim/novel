@@ -15,7 +15,7 @@ use Novel\Core\ViewScanner;/**
  * Public pages. A page with no logic is just a view; a page with logic prepares
  * variables here and hands them to the view, where __('Hello, :name', ['name' => $name]) uses them.
  */
-class PageController
+class SiteController
 {
     public function root(Request $request): Response
     {

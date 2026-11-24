@@ -1,7 +1,7 @@
 <?php
 namespace Novel\Core;
 
-use Novel\Controllers\PageController;
+use Novel\Controllers\SiteController;
 
 class PageRoutes
 {
@@ -13,7 +13,7 @@ class PageRoutes
                 continue;
             }
             $methods = array_map('strtoupper', $page['methods'] ?? ['GET']);
-            $handler = [PageController::class, 'dynamic'];
+            $handler = [SiteController::class, 'dynamic'];
 
             foreach ($methods as $method) {
                 if ($method === 'GET') {

@@ -28,7 +28,7 @@ Core files:
 
 ```text
 controllers/            Site controllers only (public pages).
-  PageController.php    Public site routes.
+  SiteController.php    Public site routes.
 
 core/
   Auth/                 Session, CSRF, password auth, login throttling.
