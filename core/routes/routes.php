@@ -4,6 +4,7 @@ use Novel\Controllers\AuthController;
 use Novel\Controllers\CodeEditorController;
 use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
+use Novel\Controllers\PagesController;
 use Novel\Controllers\ViewEditorController;
 use Novel\Core\Router;
 
@@ -53,6 +54,14 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/api/views/show', [ViewEditorController::class, 'show']);
     $r->post('/api/views/button', [ViewEditorController::class, 'saveButton']);
     $r->post('/api/views/link', [ViewEditorController::class, 'saveLink']);
+});
+
+// pages CRUD: designers only (backend API, no frontend)
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/api/pages', [PagesController::class, 'list']);
+    $r->get('/api/pages/show', [PagesController::class, 'show']);
+    $r->post('/api/pages/save', [PagesController::class, 'save']);
+    $r->post('/api/pages/delete', [PagesController::class, 'delete']);
 });
 
 // ---------------------------------------------------------------- site

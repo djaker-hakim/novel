@@ -1,5 +1,6 @@
 ﻿<?php
 use Novel\Controllers\PageController;
+use Novel\Core\PageRoutes;
 use Novel\Core\Router;
 
 /** @var Router $router */
@@ -13,3 +14,6 @@ $router->get("/$L", [PageController::class, 'home'], ['lang']);
 $router->get("/$L/about", [PageController::class, 'about'], ['lang']);
 $router->get("/$L/contact", [PageController::class, 'contact'], ['lang']);
 $router->post("/$L/contact", [PageController::class, 'send'], ['lang']);
+
+// CMS-created pages
+PageRoutes::register($router, $L);
