@@ -16,6 +16,6 @@ $router->alias('csrf', CsrfMiddleware::class);
 $router->alias('lang', LangMiddleware::class);
 $router->globalMiddleware(['csrf']);
 
-require ROOT . '/routes.php';
+require ROOT . '/core/routes/routes.php';
 
 $router->handle(Request::capture())->send();

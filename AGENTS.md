@@ -18,27 +18,38 @@ Core files:
 - `config.php` — app settings (`langs`, `rtl`, `backups`, `per_page`, upload limits, `debug`).
 - `core/bootstrap.php` — defines `ROOT`, `STORAGE`, `VIEWS`, `LANG_DIR`, `PUBLIC_DIR`, loads config/autoloader, sets error handler.
 - `public/index.php` — the only application entry point.
-- `routes.php` — every route.
-- `composer.json` — PSR-4 for `Novel\Controllers\` and `Novel\Middleware\`, classmap for `core/`, helpers from `core/functions.php`.
+- `core/routes/routes.php` — Novel/admin routes; includes site routes from `routes/web.php`.
+- `routes/web.php` — site routes.
+- `composer.json` — PSR-4 for `Novel\Controllers\` (`controllers/`, `core/Controllers/`) and `Novel\Middleware\` (`middleware/`, `core/Middleware/`), classmap for `core/`, helpers from `core/functions.php`.
 
 ---
 
 ## 2. Directory map
 
 ```text
-controllers/            Page + admin controllers.
-  ViewSourceController  Shared read/render/analysis for both designer editors. Never writes source.
-  ViewEditorController  Visual field-value editor; rewrites button text and link text/href.
-  CodeEditorController  Raw PHP source, CSS/JS tabs, validation, backups, restore.
-  EditorPreferencesController  Saves whitelisted editor UI state into the session.
-  PreviewData.php       Sample variables for previewing each view.
-  LangEditorController  Translation JSON CRUD, sync, image upload.
+controllers/            Site controllers only (public pages).
+  PageController.php    Public site routes.
 
 core/
   Auth/                 Session, CSRF, password auth, login throttling.
+  Controllers/          Novel/CMS admin controllers.
+    AdminController.php   Admin dashboard.
+    AuthController.php    Admin login/setup/logout.
+    CodeEditorController.php  Raw PHP source, CSS/JS tabs, validation, backups, restore.
+    EditorPreferencesController.php  Saves whitelisted editor UI state into the session.
+    LangEditorController.php  Translation JSON CRUD, sync, image upload.
+    PreviewData.php       Sample variables for previewing each view.
+    ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
+    ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
   EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
+  Middleware/           Novel/CMS middleware.
+    AuthMiddleware.php    Require signed-in admin user.
+    CsrfMiddleware.php    Verify CSRF on unsafe methods.
+    LangMiddleware.php    Set locale from {lang} route param.
+    RoleMiddleware.php    Require allowed admin role.
+  routes/routes.php     Novel/admin routes; includes routes/web.php.
   Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
   View/Validator.php    Canonical editable data-* field rules.
   View/ViewScanner.php  Parses templates without executing them; finds fields/keys/tags.
@@ -48,7 +59,7 @@ core/
   bootstrap.php         Bootstrap constants/config/autoload.
   functions.php         Global helpers including view_asset_path().
 
-middleware/             Auth, Role, CSRF, Lang route middleware.
+middleware/             Site middleware only (empty until needed).
 views/                  Public templates: home.php, about.php, contact.php, layouts/, partials/, errors/.
 public/
   index.php             Front controller.
@@ -59,7 +70,8 @@ public/
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
 storage/                users.json, cache/, backups/, sessions/.
 tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path, EditorPreferences.
-routes.php              Route table only.
+routes/
+  web.php               Site routes only.
 serve.php               Built-in dev server wrapper.
 server-router.php       Static-file passthrough for the dev server.
 .htaccess               Blocks source folders; forwards requests into public/.
@@ -76,7 +88,7 @@ server-router.php       Static-file passthrough for the dev server.
    - `csrf` → `CsrfMiddleware`
    - `lang` → `LangMiddleware`
 3. `csrf` is global middleware. Every POST/PUT/PATCH/DELETE needs a valid token.
-4. `routes.php` registers routes.
+4. `core/routes/routes.php` registers Novel/admin routes and includes `routes/web.php` for site routes.
 5. `Router::handle(Request::capture())`:
    - sets `Router::$currentPath`,
    - matches method + path,
@@ -206,7 +218,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 - `Validator::check($source)` reports illegal tags, missing keys and overlong keys.
 - `ViewScanner::fields($source)` returns static, valid fields only. PHP-dynamic attribute values are skipped.
-- `ViewScanner::keys()` finds `__('...')` keys in source; `allKeys()` scans `views/` + `controllers/`.
+- `ViewScanner::keys()` finds `__('...')` keys in source; `allKeys()` scans `views/`, `controllers/`, and `core/Controllers/`.
 - `ViewScanner::instrument()` adds `data-cms-pos="view@utf16offset"` for click-to-edit previews. **Offsets are UTF-16 for JavaScript, not byte offsets.**
 - `Sanitizer::plain()` escapes; `Sanitizer::html()` keeps a small whitelist (`p br b strong i em u a ul ol li h2 h3 blockquote`), strips attributes, allows only `http/https/mailto/tel` links and adds `rel="noopener noreferrer"`.
 - Quill 2 bullet lists (`<ol data-list="bullet">`) are normalized to `<ul>` by the sanitizer.
@@ -216,7 +228,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 1. Add the rule in `core/View/Validator.php` (`label`, `kind`, `allow`).
 2. Check `ViewScanner::fields()` and `Validator::check()` behaviour.
 3. Add any new UI kind to `public/assets/admin/admin.js` and the docs/tests.
-4. Add sample data to `controllers/PreviewData.php` if the view depends on it.
+4. Add sample data to `core/Controllers/PreviewData.php` if the view depends on it.
 5. Run `vendor/bin/phpunit`.
 
 ---
@@ -344,7 +356,7 @@ Before finishing a change, run PHPUnit plus `node --check` on `admin.js` and `ph
 
 ## 11. Rules for agents
 
-1. Preserve role separation: editors may edit translations only; designers may use both editors. Keep designer-only routes under the designer group in `routes.php`.
+1. Preserve role separation: editors may edit translations only; designers may use both editors. Keep designer-only routes under the designer group in `core/routes/routes.php`.
 2. Never expose raw view source through `/admin/views` or its API.
 3. Keep `Validator::rules()` as the single definition of editable fields; update docs/tests when it changes.
 4. All editor writes must go through `Store` (locking + backups + atomic rename) and value writes through `Sanitizer`.
@@ -379,8 +391,8 @@ Before finishing a change, run PHPUnit plus `node --check` on `admin.js` and `ph
 
 | Task | Start here |
 |---|---|
-| Add/change a route | `routes.php`, then the controller and `_head.php`/`dashboard.php` if nav is needed |
-| Add an editable field | `core/View/Validator.php`, `core/View/ViewScanner.php`, `controllers/PreviewData.php`, tests |
+| Add/change a route | `core/routes/routes.php` for Novel/admin routes or `routes/web.php` for site routes, then the controller and `_head.php`/`dashboard.php` if nav is needed |
+| Add an editable field | `core/View/Validator.php`, `core/View/ViewScanner.php`, `core/Controllers/PreviewData.php`, tests |
 | Change visual editor UI | `core/views/view_editor.php`, `public/assets/admin/admin.js`, `admin.css` |
 | Change code editor UI | `core/views/code_editor.php`, `codeEditor()` in `admin.js`, `admin.css` |
 | Change asset validation | `core/functions.php` (`view_asset_path`), `tests/ViewAssetPathTest.php` |

@@ -110,7 +110,7 @@ class ViewScanner
     public static function allKeys(): array
     {
         $keys = [];
-        foreach ([VIEWS, ROOT . '/controllers'] as $dir) {
+        foreach ([VIEWS, ROOT . '/controllers', ROOT . '/core/Controllers'] as $dir) {
             foreach (self::phpFiles($dir) as $file) {
                 foreach (self::keys((string) file_get_contents($file)) as $k) {
                     $keys[$k] = true;

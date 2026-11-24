@@ -39,7 +39,7 @@ Each view can have companion CSS/JS in `public/assets/views/<view>.css` and `<vi
 The data-* value is the translation key. Only the fields in `Validator::rules()` are editable in the view editor, and each is allowed only on the right tag:
 `data-title` (h1–h6), `data-text` (div, p), `data-img` (img), `data-href` (a) and `data-btn` (button). `data-btn` edits the button label with a plain text input (no Quill) and hardcodes it into the button's inner text. `data-href` has two plain inputs: link text and URL; both are hardcoded into the `<a>` tag. Other fields save translation values.
 
-Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `controllers/PreviewData.php`.
+Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `core/Controllers/PreviewData.php`.
 
 ## Routes
-`routes.php` only. Clean URLs, `{lang}` limited to the languages in `config.php`.
+`core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`.

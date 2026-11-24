@@ -4,7 +4,6 @@ use Novel\Controllers\AuthController;
 use Novel\Controllers\CodeEditorController;
 use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
-use Novel\Controllers\PageController;
 use Novel\Controllers\ViewEditorController;
 use Novel\Core\Router;
 
@@ -57,11 +56,4 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
 });
 
 // ---------------------------------------------------------------- site
-// {lang} only matches the languages from config.php, so it never swallows /admin.
-$L = '{lang:' . implode('|', array_map('preg_quote', config('langs'))) . '}';
-
-$router->get('/', [PageController::class, 'root']);
-$router->get("/$L", [PageController::class, 'home'], ['lang']);
-$router->get("/$L/about", [PageController::class, 'about'], ['lang']);
-$router->get("/$L/contact", [PageController::class, 'contact'], ['lang']);
-$router->post("/$L/contact", [PageController::class, 'send'], ['lang']);
+require ROOT . '/routes/web.php';

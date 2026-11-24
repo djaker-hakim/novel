@@ -11,8 +11,8 @@
     },
     "autoload": {
         "psr-4": {
-            "Novel\\Controllers\\": "controllers/",
-            "Novel\\Middleware\\": "middleware/"
+            "Novel\\Controllers\\": ["controllers/", "core/Controllers/"],
+            "Novel\\Middleware\\": ["middleware/", "core/Middleware/"]
         },
         "classmap": [
             "core/"
