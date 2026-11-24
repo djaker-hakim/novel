@@ -3,7 +3,7 @@ Options -Indexes
 RewriteEngine On
 
 # Never serve the code, views, lang files or storage directly
-RewriteRule ^(core|views|lang|storage|controllers|middleware|vendor|tests|config\.php|routes\.php|composer\.(json|lock)|phpunit\.xml|serve\.php|server-router\.php)(/|$) - [F,L]
+RewriteRule ^(core|views|lang|storage|controllers|middleware|vendor|tests|config\.php|routes\.php|composer\.(json|lock)|phpunit\.xml|serve\.php)(/|$) - [F,L]
 
 # Send requests into public/ (the front controller lives there)
 RewriteCond %{REQUEST_URI} !^/public/

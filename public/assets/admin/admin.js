@@ -1,3 +1,5 @@
+// GENERATED FILE - edit files in public/assets/admin/src/ and run: node core/javascript/build-admin-js.mjs
+
 // Admin screens: translation editor, view editor (field values + preview) and code editor (raw source).
 // Every request goes through CMS_api, which sends the CSRF token in a header.
 
@@ -112,6 +114,7 @@ window.CMS_previewPane = function () {
     },
   };
 };
+
 
 // ---- shared value modal. Both editors can show it, but only the view editor does.
 // Requires: rules, values, lang, flash() and, optionally, afterFieldSave().

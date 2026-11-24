@@ -17,7 +17,7 @@ foreach (['storage', 'storage/sessions', 'storage/cache', 'storage/backups', 'pu
     }
 }
 
-$router = $root . '/server-router.php';
+$router = $root . '/core/server-router.php';
 $public = $root . '/public';
 $cmd = escapeshellarg(PHP_BINARY)
      . ' -S ' . $host . ':' . $port

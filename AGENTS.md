@@ -44,6 +44,7 @@ core/
   EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
+  javascript/           Build/helper scripts (admin JS bundle).
   Middleware/           Novel/CMS middleware.
     AuthMiddleware.php    Require signed-in admin user.
     CsrfMiddleware.php    Verify CSRF on unsafe methods.
@@ -63,7 +64,7 @@ middleware/             Site middleware only (empty until needed).
 views/                  Public templates: home.php, about.php, contact.php, layouts/, partials/, errors/.
 public/
   index.php             Front controller.
-  assets/admin/         admin.css + admin.js.
+  assets/admin/         admin.css, admin.js bundle, and src/ sources.
   assets/vendor/        Local Quill, Alpine; Monaco is loaded from CDN.
   assets/views/         Per-view CSS/JS companions (.gitkeep only in committed state).
   uploads/              User uploads, year/month folders.
@@ -73,7 +74,7 @@ tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path, Ed
 routes/
   web.php               Site routes only.
 serve.php               Built-in dev server wrapper.
-server-router.php       Static-file passthrough for the dev server.
+core/server-router.php Static-file passthrough for the dev server.
 .htaccess               Blocks source folders; forwards requests into public/.
 ```
 
@@ -81,7 +82,7 @@ server-router.php       Static-file passthrough for the dev server.
 
 ## 3. Request lifecycle
 
-1. Every request hits `public/index.php` (via `.htaccess` or `server-router.php`).
+1. Every request hits `public/index.php` (via `.htaccess` or `core/server-router.php`).
 2. It requires `core/bootstrap.php`, creates `Router`, registers middleware aliases:
    - `auth` → `AuthMiddleware`
    - `role` → `RoleMiddleware`
@@ -227,7 +228,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 ### Adding a new editable field
 1. Add the rule in `core/View/Validator.php` (`label`, `kind`, `allow`).
 2. Check `ViewScanner::fields()` and `Validator::check()` behaviour.
-3. Add any new UI kind to `public/assets/admin/admin.js` and the docs/tests.
+3. Add any new UI kind to the relevant `public/assets/admin/src/*.js` source, rebuild `admin.js`, and update docs/tests.
 4. Add sample data to `core/Controllers/PreviewData.php` if the view depends on it.
 5. Run `vendor/bin/phpunit`.
 
@@ -236,19 +237,19 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 ## 7. Editors
 
 ### Shared editor state
-- Both designer editors keep the selected view in the URL as `?view=<name>` via `CMS_initialEditorView()` / `CMS_editorState()` in `admin.js`. A valid URL param wins; otherwise the session fallback is used, then the first view.
+- Both designer editors keep the selected view in the URL as `?view=<name>` via `CMS_initialEditorView()` / `CMS_editorState()` in `public/assets/admin/src/00-core.js`. A valid URL param wins; otherwise the session fallback is used, then the first view.
 - Toolbar state (preview width, RTL, panel, active code tab) is saved through `POST /admin/api/prefs` into `$_SESSION['editor_prefs']`. Values are whitelisted by `EditorPreferences::clean()`; only view names from `ViewScanner::viewNames()` are accepted.
 - `?view=` is updated with `history.replaceState()`, so it always points at the current view without adding browser history entries. Unsaved source/text is never stored in the URL or session.
 
 ### `/admin/lang` — translations
 - Controllers/views: `LangEditorController.php`, `core/views/lang_editor.php`.
-- JS: `langEditor()` in `public/assets/admin/admin.js`.
+- JS: `langEditor()` in `public/assets/admin/src/30-lang-editor.js`.
 - Endpoints: list (paged, searchable), save, delete, sync from views, upload image.
 - Rich fields use a single Quill instance kept outside Alpine's reactive state.
 - Renaming a key only changes the selected language file; views are not rewritten.
 
 ### `/admin/views` — visual field editor
-- Designer-only. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` + `CMS_fieldModal()` + `CMS_previewPane()` in `admin.js`.
+- Designer-only. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` in `src/40-view-editor.js`, `CMS_fieldModal()` in `src/20-field-modal.js`, `CMS_previewPane()` in `src/10-preview.js`.
 - `GET /admin/api/views/show` returns **only**:
   - `name`, `fields`, `values`, `byPos`, `html`.
 - It never returns source, tags or backups; its only source writes replace button text and link text/href.
@@ -267,7 +268,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - `Save view` loops translation-backed fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. `data-btn` and `data-href` are hardcoded from their modals, so they are skipped here.
 
 ### `/admin/code` — raw source editor
-- Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `admin.js`.
+- Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `src/50-code-editor.js`.
 - No preview section and no side panel in the UI. Backups/restore endpoints remain, but their UI was removed.
 - Uses the same `.editor-bar` toolbar as the view editor: labelled view picker plus an icon save button whose label follows the active tab.
 - `read` returns:
@@ -322,7 +323,7 @@ Examples:
 ## 9. Frontend conventions
 
 - `CMS` global is injected in `_head.php`: `{ base, csrf }`.
-- `CMS_api(path, body)` in `admin.js`:
+- `CMS_api(path, body)` in `public/assets/admin/src/00-core.js`:
   - no `body` → GET,
   - with `body` → POST JSON,
   - always sends `Accept: application/json` and `X-CSRF-TOKEN`,
@@ -335,7 +336,7 @@ Examples:
   - `cmsToasts()` — bottom-right toast host in `core/views/_head.php`; `CMS_toast(text, type)` pushes to it and the `CMS_flash()` mixin gives every editor `this.flash(text, type)`. Types: `success`, `danger`, `warning`, `info` (danger stays longest). There are no inline `.msg` paragraphs in the editor screens.
 - Quill instances are declared with `let quill = null` outside the returned component so Alpine does not proxy them.
 - Admin CSS lives in `public/assets/admin/admin.css`; keep editor layout changes there.
-- No bundler/transpiler. Edit JS/CSS directly and re-check syntax.
+- Admin JS source files live in `public/assets/admin/src/`; `public/assets/admin/admin.js` is the generated bundle. Edit source files and rebuild with `node core/javascript/build-admin-js.mjs`. No bundler/transpiler for CSS - edit CSS directly. Re-check syntax after changes.
 
 ---
 
@@ -346,11 +347,12 @@ composer install
 php serve.php            # http://127.0.0.1:8080
 php serve.php 8081       # custom port
 vendor/bin/phpunit       # or: composer test
+node core/javascript/build-admin-js.mjs
 node --check public/assets/admin/admin.js
 php -l path/to/changed.php
 ```
 
-Before finishing a change, run PHPUnit plus `node --check` on `admin.js` and `php -l` on changed PHP files.
+Before finishing a change, run PHPUnit; if admin JS sources changed, run `node core/javascript/build-admin-js.mjs` and `node --check public/assets/admin/admin.js`; and run `php -l` on changed PHP files.
 
 ---
 
@@ -393,8 +395,8 @@ Before finishing a change, run PHPUnit plus `node --check` on `admin.js` and `ph
 |---|---|
 | Add/change a route | `core/routes/routes.php` for Novel/admin routes or `routes/web.php` for site routes, then the controller and `_head.php`/`dashboard.php` if nav is needed |
 | Add an editable field | `core/View/Validator.php`, `core/View/ViewScanner.php`, `core/Controllers/PreviewData.php`, tests |
-| Change visual editor UI | `core/views/view_editor.php`, `public/assets/admin/admin.js`, `admin.css` |
-| Change code editor UI | `core/views/code_editor.php`, `codeEditor()` in `admin.js`, `admin.css` |
+| Change visual editor UI | `core/views/view_editor.php`, `public/assets/admin/src/40-view-editor.js` (and shared src files), `admin.css` |
+| Change code editor UI | `core/views/code_editor.php`, `public/assets/admin/src/50-code-editor.js`, `admin.css` |
 | Change asset validation | `core/functions.php` (`view_asset_path`), `tests/ViewAssetPathTest.php` |
 | Debug save/backups | `core/Storage/Store.php` and the controller's `save*` method |
 | Debug translations | `core/I18n/Lang.php`, `LangEditorController.php`, `lang/<code>.json` |
