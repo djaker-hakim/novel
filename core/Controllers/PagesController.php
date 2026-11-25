@@ -129,7 +129,7 @@ class PagesController
         if ($handler === '' || str_contains($handler, '..')) {
             return '';
         }
-        $file = ROOT . '/pages/' . $handler;
+        $file = PAGES_DIR . '/' . $handler;
         return is_file($file) ? (string) file_get_contents($file) : '';
     }
 
@@ -139,7 +139,7 @@ class PagesController
         if ($handler === '' || str_contains($handler, '..') || !preg_match('/^[a-z0-9][a-z0-9_\/-]*\.php$/', $handler)) {
             throw new HttpException(422, 'Invalid page handler');
         }
-        return ROOT . '/pages/' . $handler;
+        return PAGES_DIR . '/' . $handler;
     }
 
     private function deleteFiles(array $page): void
@@ -153,7 +153,7 @@ class PagesController
         }
         $handler = ltrim(str_replace('\\', '/', (string) ($page['handler'] ?? '')), '/');
         if ($handler !== '' && !str_contains($handler, '..')) {
-            $file = ROOT . '/pages/' . $handler;
+            $file = PAGES_DIR . '/' . $handler;
             if (is_file($file)) {
                 @unlink($file);
             }

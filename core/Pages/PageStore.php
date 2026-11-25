@@ -95,9 +95,12 @@ class PageStore
 
         $title = trim((string) ($input['title'] ?? ($existing['title'] ?? '')));
         $slug = self::normalizeSlug((string) ($input['slug'] ?? ($existing['slug'] ?? '')));
-        $route = self::normalizeRoute((string) ($input['route'] ?? ($existing['route'] ?? '/' . $slug)));
-        $view = self::normalizeView((string) ($input['view'] ?? ($existing['view'] ?? 'pages/' . $slug)));
-        $handler = self::normalizeHandler((string) ($input['handler'] ?? ($existing['handler'] ?? $slug . '.php')));
+        $routeIn = trim((string) ($input['route'] ?? ''));
+        $route = self::normalizeRoute($routeIn !== '' ? $routeIn : ($existing['route'] ?? '/' . $slug));
+        $viewIn = trim((string) ($input['view'] ?? ''));
+        $view = self::normalizeView($viewIn !== '' ? $viewIn : ($existing['view'] ?? 'pages/' . $slug));
+        $handlerIn = trim((string) ($input['handler'] ?? ''));
+        $handler = self::normalizeHandler($handlerIn !== '' ? $handlerIn : ($existing['handler'] ?? $slug . '.php'));
         $enabled = array_key_exists('enabled', $input) ? (bool) $input['enabled'] : (bool) ($existing['enabled'] ?? true);
 
         $methods = $input['methods'] ?? ($existing['methods'] ?? ['GET']);

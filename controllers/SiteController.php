@@ -61,7 +61,7 @@ class SiteController
                 throw new HttpException(500, 'Invalid page handler');
             }
 
-            $file = ROOT . '/pages/' . $handler;
+            $file = PAGES_DIR . '/' . $handler;
             if (!is_file($file)) {
                 throw new HttpException(500, 'Page handler not found');
             }
