@@ -41,5 +41,14 @@ The data-* value is the translation key. Only the fields in `Validator::rules()`
 
 Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `core/Controllers/PreviewData.php`.
 
+## CMS pages (backend)
+Dynamic public pages can be created without editing route/controller files by hand. Page metadata lives in `storage/pages.json`; each page has a view in `views/pages/...` and a handler in `pages/`.
+
+- Routes are registered by `PageRoutes::register($router, $L)` in `routes/web.php` and dispatched by `SiteController::dynamic()`.
+- Handlers return view data as an `array`, return a `Response`, or return a `Closure(Request $request, array $page): array|Response`.
+- Admin UI: `/admin/pages` (designer-only) provides a CRUD table with search, filters, pagination, and a create/edit modal. The modal edits page details and advanced path/method fields; script is a path under `pages/` (no script code editor in the modal).
+- Backend API: `GET/POST /admin/api/pages*` (`list`, `show?id=...`, `save`, `delete`). `save` accepts optional `view_code` and `handler_code`; `delete` accepts optional `delete_files`.
+- The Code editor can edit page views/assets; script files in `pages/` are not yet browsed by the Code editor.
+
 ## Routes
-`core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`.
+`core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`. CMS-created pages are registered from `storage/pages.json` after static site routes.

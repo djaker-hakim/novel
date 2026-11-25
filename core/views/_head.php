@@ -49,6 +49,7 @@ $sideAttrs = static function (string $path) use ($navPath): string {
       <a href="<?= e(url('admin')) ?>" <?= $sideAttrs('/admin') ?>><span class="side-icon">🏠</span><span class="side-label">Dashboard</span></a>
       <a href="<?= e(url('admin/lang')) ?>" <?= $sideAttrs('/admin/lang') ?>><span class="side-icon">🌐</span><span class="side-label">Translations</span></a>
       <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?>
+        <a href="<?= e(url('admin/pages')) ?>" <?= $sideAttrs('/admin/pages') ?>><span class="side-icon">📄</span><span class="side-label">Pages</span></a>
         <a href="<?= e(url('admin/views')) ?>" <?= $sideAttrs('/admin/views') ?>><span class="side-icon">🎨</span><span class="side-label">View editor</span></a>
         <a href="<?= e(url('admin/code')) ?>" <?= $sideAttrs('/admin/code') ?>><span class="side-icon">💻</span><span class="side-label">Code editor</span></a>
       <?php endif ?>

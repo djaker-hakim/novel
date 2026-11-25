@@ -28,7 +28,7 @@ Core files:
 
 ```text
 controllers/            Site controllers only (public pages).
-  SiteController.php    Public site routes.
+  SiteController.php    Public site routes + dynamic CMS page dispatcher.
 
 core/
   Auth/                 Session, CSRF, password auth, login throttling.
@@ -38,12 +38,16 @@ core/
     CodeEditorController.php  Raw PHP source, CSS/JS tabs, validation, backups, restore.
     EditorPreferencesController.php  Saves whitelisted editor UI state into the session.
     LangEditorController.php  Translation JSON CRUD, sync, image upload.
+    PagesController.php   Pages admin screen + backend CRUD API.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
   EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
+  Pages/                CMS page metadata/store and route registration.
+    PageStore.php         storage/pages.json validation, normalization, CRUD, request matching.
+    PageRoutes.php        Registers enabled CMS pages on /{lang}<route>.
   javascript/           Build/helper scripts (admin JS bundle).
   Middleware/           Novel/CMS middleware.
     AuthMiddleware.php    Require signed-in admin user.
@@ -61,7 +65,8 @@ core/
   functions.php         Global helpers including view_asset_path().
 
 middleware/             Site middleware only (empty until needed).
-views/                  Public templates: home.php, about.php, contact.php, layouts/, partials/, errors/.
+pages/                  CMS page handler files (returned by handler contract).
+views/                  Public templates: home.php, about.php, contact.php, layouts/, partials/, errors/, pages/.
 public/
   index.php             Front controller.
   assets/admin/         admin.css, admin.js bundle, and src/ sources.
@@ -69,10 +74,10 @@ public/
   assets/views/         Per-view CSS/JS companions (.gitkeep only in committed state).
   uploads/              User uploads, year/month folders.
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
-storage/                users.json, cache/, backups/, sessions/.
-tests/                  PHPUnit tests: Validator, Sanitizer, view_asset_path, EditorPreferences.
+storage/                users.json, pages.json, cache/, backups/, sessions/.
+tests/                  PHPUnit tests including Pages backend coverage.
 routes/
-  web.php               Site routes only.
+  web.php               Site routes + CMS page registration hook.
 serve.php               Built-in dev server wrapper.
 core/server-router.php Static-file passthrough for the dev server.
 .htaccess               Blocks source folders; forwards requests into public/.
@@ -151,6 +156,15 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/views/button` | hardcode button inner text |
 | POST | `/admin/api/views/link` | hardcode link text and href |
 
+### `/admin` group — `auth`, `role:designer` (pages)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/pages` | `PagesController::index` |
+| GET | `/admin/api/pages` | `PagesController::list` |
+| GET | `/admin/api/pages/show` | `PagesController::show` (`id` query) |
+| POST | `/admin/api/pages/save` | `PagesController::save` |
+| POST | `/admin/api/pages/delete` | `PagesController::delete` |
+
 ### Public site
 | Method | Path |
 |---|---|
@@ -158,8 +172,9 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/{lang}` |
 | GET | `/{lang}/about` |
 | GET, POST | `/{lang}/contact` |
+| GET, POST | `/{lang}<cms-route>` | `SiteController::dynamic` for enabled pages in `storage/pages.json` |
 
-`{lang}` is constrained to the languages in `config.php`, so it cannot swallow `/admin`.
+`{lang}` is constrained to the languages in `config.php`, so it cannot swallow `/admin`. Static site routes are registered before CMS page routes; `PageStore` also rejects reserved/colliding routes.
 
 ---
 
@@ -190,6 +205,12 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Stored in `$_SESSION['editor_prefs']` under `views` and `code`; session files live in `storage/sessions/`.
 - Never put unsaved source/text here. It is only UI state plus a view-name fallback.
 - `EditorPreferences::clean()` whitelists view names, widths (`full` or 320–2000px), booleans and code tabs.
+
+### CMS pages (`storage/pages.json`)
+- `PageStore` stores page metadata as `{ "pages": { "<id>": { ... } } }`.
+- Each page record includes `id`, `slug`, `title`, `route` (relative to `/{lang}`), `methods`, `view` (under `pages/`), `handler` (`.php` under `pages/`), `enabled`, `created_at`, `updated_at`.
+- Writes go through `Store::mutateJson()` with backup group `pages`.
+- View files live in `views/pages/...`; handler files live in `pages/` (`PAGES_DIR`). Deleting a page removes metadata; `delete_files=true` also unlinks the view/handler.
 
 ---
 
@@ -291,7 +312,63 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 ---
 
-## 8. Per-view CSS/JS companions
+## 8. CMS pages (backend)
+
+Dynamic CMS pages with a designer-only admin screen and backend API. Page views/assets are edited in the Code editor; script files live in `pages/` and are currently edited as paths/API fields, not in the Code editor.
+
+### Files
+- `core/Pages/PageStore.php` — validates/normalizes page metadata, persists `storage/pages.json`, matches requests.
+- `core/Pages/PageRoutes.php` — registers enabled CMS pages on `/{lang}<route>` with `lang` middleware.
+- `core/Controllers/PagesController.php` — Pages admin screen + backend CRUD API.
+- `core/views/pages_editor.php` — Pages CRUD UI (table + modal).
+- `public/assets/admin/src/60-pages.js` — `pagesEditor()` Alpine component.
+- `controllers/SiteController.php` — `dynamic(Request)` resolves the page, runs its handler, renders its view.
+- `routes/web.php` — stable hook: `PageRoutes::register($router, $L);` after static site routes.
+- `pages/` — handler/script files. `views/pages/` — page view templates.
+
+### Page record
+```php
+[
+  'id' => 'page_...', 'slug' => 'pricing', 'title' => 'Pricing',
+  'route' => '/pricing', 'methods' => ['GET'],
+  'view' => 'pages/pricing', 'handler' => 'pricing.php',
+  'enabled' => true, 'created_at' => '...', 'updated_at' => '...',
+]
+```
+
+### Handler contract
+Handlers live in `PAGES_DIR/<handler>` and are loaded by `SiteController::dynamic()`. A handler may return:
+- `array` — view data passed to `view($page['view'], $data)`;
+- `Response` — returned directly;
+- `Closure(Request $request, array $page): array|Response` — invoked, then handled as above.
+
+Default scaffold:
+```php
+<?php
+
+return function (\Novel\Core\Request $request, array $page): array {
+    return [];
+};
+```
+
+### API
+Designer-only, CSRF-protected, JSON:
+- `GET /admin/api/pages` — list pages.
+- `GET /admin/api/pages/show?id=...` — one page plus `handler_code` and `view_exists`.
+- `POST /admin/api/pages/save` — create/update. Body: `id?`, `title`, `slug`, `route`, `methods`, `view`, `handler`, `enabled`, optional `view_code`, `handler_code`. Missing route/view/handler default from slug; save creates default view/handler when missing.
+- `POST /admin/api/pages/delete` — body: `id`, optional `delete_files` (default `false`).
+
+### Validation / gotchas
+- `route` is normalized relative to `/{lang}` and must look like `/pricing` or `/team/about`; `/`, `/admin*`, `/api*`, and currently reserved static routes (`/about`, `/contact`) are rejected.
+- `view` must be a valid view name under `pages/`; `handler` must be a safe `.php` path under `pages/`.
+- Route+method collisions, duplicate slug/view/handler are rejected by `PageStore`.
+- `PageRoutes` registers after static routes; static routes win.
+- `pages/` script handlers are outside `views/`, so the Code editor does not currently browse/edit them. The Pages UI edits script paths only; use the API `handler_code` field or edit files directly for script code.
+- `PagesController::save()` writes metadata first, then view/handler files; treat file-write failures as partial-save errors to harden later.
+
+---
+
+## 9. Per-view CSS/JS companions
 
 ### `view_asset_path($name, $type)` in `core/functions.php`
 Returns:
@@ -320,7 +397,7 @@ Examples:
 
 ---
 
-## 9. Frontend conventions
+## 10. Frontend conventions
 
 - `CMS` global is injected in `_head.php`: `{ base, csrf }`.
 - `CMS_api(path, body)` in `public/assets/admin/src/00-core.js`:
@@ -340,7 +417,7 @@ Examples:
 
 ---
 
-## 10. Commands
+## 11. Commands
 
 ```bash
 composer install
@@ -356,7 +433,7 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 
 ---
 
-## 11. Rules for agents
+## 12. Rules for agents
 
 1. Preserve role separation: editors may edit translations only; designers may use both editors. Keep designer-only routes under the designer group in `core/routes/routes.php`.
 2. Never expose raw view source through `/admin/views` or its API.
@@ -371,7 +448,7 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 
 ---
 
-## 12. Known traps / gotchas
+## 13. Known traps / gotchas
 
 - `url('admin/code')` → `/admin/code`; `url('/admin/code')` also works but project convention omits the leading slash.
 - `Router::$currentPath` drives active sidebar links; exact-match only for `/admin`.
@@ -386,10 +463,13 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 - Monaco worker is loaded from unpkg; offline deployments need a local copy.
 - Quill CSS is loaded on all admin pages; Monaco CSS/JS only on `body.admin.code`.
 - `tests/ViewAssetPathTest.php` defines `ROOT` and `PUBLIC_DIR` itself when needed.
+- `PAGES_DIR` is defined in `core/bootstrap.php`; CMS page handlers resolve under it, not hardcoded `ROOT/pages`.
+- CMS page script handlers live in `pages/` (outside `views/`), so the Code editor does not currently browse/edit them. The Pages UI edits script paths only; use the Pages API `handler_code` or edit files directly for script code.
+- `PageStore` defaults empty `route`/`view`/`handler` from slug on save; `PagesController::save()` writes metadata before view/handler files.
 
 ---
 
-## 13. Where to start for common tasks
+## 14. Where to start for common tasks
 
 | Task | Start here |
 |---|---|
@@ -401,3 +481,4 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 | Debug save/backups | `core/Storage/Store.php` and the controller's `save*` method |
 | Debug translations | `core/I18n/Lang.php`, `LangEditorController.php`, `lang/<code>.json` |
 | Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
+| Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `storage/pages.json`, `pages/` |

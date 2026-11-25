@@ -10,6 +10,18 @@ use Novel\Core\View;
 
 class PagesController
 {
+    public function index(Request $r): Response
+    {
+        $pages = array_values(PageStore::all());
+        usort($pages, fn($a, $b) => strcmp((string) ($a['route'] ?? ''), (string) ($b['route'] ?? '')));
+        return new Response(View::core('pages_editor', [
+            'title' => 'Pages',
+            'bodyClass' => 'admin pages',
+            'pages' => $pages,
+            'langs' => config('langs'),
+        ]));
+    }
+
     public function list(Request $r): Response
     {
         $pages = array_values(PageStore::all());

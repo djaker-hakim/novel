@@ -58,6 +58,7 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
 
 // pages CRUD: designers only (backend API, no frontend)
 $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/pages', [PagesController::class, 'index']);
     $r->get('/api/pages', [PagesController::class, 'list']);
     $r->get('/api/pages/show', [PagesController::class, 'show']);
     $r->post('/api/pages/save', [PagesController::class, 'save']);

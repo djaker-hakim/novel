@@ -15,6 +15,11 @@
       <p>Edit the text of the site, one language file at a time.</p>
     </a>
     <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?>
+    <a class="card" href="<?= e(url('admin/pages')) ?>">
+      <div class="card-icon">📄</div>
+      <h2>Pages</h2>
+      <p>Create and manage CMS pages, routes, and scripts.</p>
+    </a>
     <a class="card" href="<?= e(url('admin/views')) ?>">
       <div class="card-icon">🎨</div>
       <h2>View editor</h2>
