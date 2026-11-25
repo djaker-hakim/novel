@@ -3,6 +3,7 @@ namespace Novel\Controllers;
 
 use Novel\Core\EditorPreferences;
 use Novel\Core\HttpException;
+use Novel\Core\PageStore;
 use Novel\Core\Request;
 use Novel\Core\Response;
 use Novel\Core\Store;
@@ -39,8 +40,26 @@ class CodeEditorController extends ViewSourceController
         return Response::json($this->analysis($name, $source) + [
             'source'  => $source,
             'assets'  => $this->assets($name),
+            'script'  => $this->script($name),
             'backups' => Store::backups($this->group($name)),
         ]);
+    }
+
+    protected function script(string $name): array
+    {
+        $page = PageStore::findByView($name);
+        if (!$page) {
+            return ['exists' => false, 'handler' => '', 'source' => '', 'page_id' => null];
+        }
+        $handler = (string) ($page['handler'] ?? '');
+        $file = PageStore::handlerFile($handler);
+        $exists = $file !== null && is_file($file);
+        return [
+            'exists'  => $exists,
+            'handler' => $handler,
+            'source'  => $exists ? (string) file_get_contents($file) : '',
+            'page_id' => $page['id'] ?? null,
+        ];
     }
 
     /** CSS/JS companions for this view, with their current contents for the editor tabs. */
@@ -115,6 +134,56 @@ class CodeEditorController extends ViewSourceController
             'ok'      => true,
             'exists'  => true,
             'url'     => asset('views/' . $name . '.' . $type),
+            'source'  => $source,
+            'backups' => Store::backups($group),
+        ]);
+    }
+
+    public function scriptDraft(Request $r): Response
+    {
+        $name = $this->name($r);
+        $page = PageStore::findByView($name);
+        if (!$page) {
+            throw new HttpException(404, 'No page uses this view');
+        }
+        $source = (string) $r->input('source', '');
+        try {
+            token_get_all($source, TOKEN_PARSE);
+            return Response::json(['ok' => true, 'parse' => null, 'line' => null]);
+        } catch (\ParseError $e) {
+            return Response::json(['ok' => false, 'parse' => $e->getMessage(), 'line' => $e->getLine()]);
+        }
+    }
+
+    public function scriptSave(Request $r): Response
+    {
+        $name = $this->name($r);
+        $page = PageStore::findByView($name);
+        if (!$page) {
+            throw new HttpException(404, 'No page uses this view');
+        }
+        $handler = (string) ($page['handler'] ?? '');
+        $file = PageStore::handlerFile($handler);
+        if ($file === null) {
+            throw new HttpException(422, 'Invalid page script');
+        }
+        $source = (string) $r->input('source', '');
+        try {
+            token_get_all($source, TOKEN_PARSE);
+        } catch (\ParseError $e) {
+            return Response::json(['ok' => false, 'error' => 'PHP syntax error on line ' . $e->getLine() . ': ' . $e->getMessage()], 422);
+        }
+
+        $dir = dirname($file);
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new HttpException(500, 'Cannot create script directory');
+        }
+        $group = 'page-handler-' . ($page['slug'] ?? 'page');
+        Store::writeText($file, $source, $group);
+        return Response::json([
+            'ok'      => true,
+            'exists'  => true,
+            'handler' => $handler,
             'source'  => $source,
             'backups' => Store::backups($group),
         ]);

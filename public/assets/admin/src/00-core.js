@@ -55,24 +55,28 @@ window.CMS_flash = function () {
   };
 };
 
-// ---- editor state: the URL owns the selected view, the session owns UI preferences.
-window.CMS_initialEditorView = function (cfg) {
+// ---- editor state: the URL owns the selected page, the session owns UI preferences.
+window.CMS_initialEditorPage = function (cfg) {
   const views = Array.isArray(cfg.views) ? cfg.views : [];
-  const requested = new URLSearchParams(window.location.search).get('view');
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('page') || params.get('view');
   if (requested && views.includes(requested)) return requested;
-  const saved = cfg.prefs && cfg.prefs.view;
+  const saved = cfg.prefs && (cfg.prefs.page || cfg.prefs.view);
   if (saved && views.includes(saved)) return saved;
   return views[0] || '';
 };
+window.CMS_initialEditorView = window.CMS_initialEditorPage;
 
 window.CMS_editorState = function () {
   return {
-    setViewParam(name) {
+    setPageParam(name) {
       const url = new URL(window.location.href);
-      if (name) url.searchParams.set('view', name);
-      else url.searchParams.delete('view');
+      url.searchParams.delete('view');
+      if (name) url.searchParams.set('page', name);
+      else url.searchParams.delete('page');
       window.history.replaceState(window.history.state, '', url.toString());
     },
+    setViewParam(name) { this.setPageParam(name); },
 
     savePrefs(editor, prefs) {
       return CMS_api('api/prefs', { editor, prefs });

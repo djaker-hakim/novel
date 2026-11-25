@@ -98,7 +98,7 @@ class PagesController
     private function ensureView(array $page, $viewCode): void
     {
         $view = (string) ($page['view'] ?? '');
-        if (!View::validName($view) || !str_starts_with($view, 'pages/')) {
+        if (!View::validName($view)) {
             throw new HttpException(422, 'Invalid page view');
         }
         $file = VIEWS . '/' . $view . '.php';
@@ -122,7 +122,7 @@ class PagesController
         $handler = $this->handlerPath($page);
         $dir = dirname($handler);
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            throw new HttpException(500, 'Cannot create handler directory');
+            throw new HttpException(500, 'Cannot create script directory');
         }
 
         if (is_string($handlerCode)) {
@@ -138,34 +138,43 @@ class PagesController
     private function readHandler(string $handler): string
     {
         $handler = ltrim(str_replace('\\', '/', $handler), '/');
-        if ($handler === '' || str_contains($handler, '..')) {
+        if (str_starts_with($handler, 'controllers/pages/')) {
+            $handler = substr($handler, strlen('controllers/pages/'));
+        }
+        if ($handler === '' || str_contains($handler, '..') || !preg_match('#^[a-z0-9][a-z0-9_/-]*\.php$#', $handler)) {
             return '';
         }
-        $file = PAGES_DIR . '/' . $handler;
+        $file = PAGE_SCRIPTS_DIR . '/' . $handler;
         return is_file($file) ? (string) file_get_contents($file) : '';
     }
 
     private function handlerPath(array $page): string
     {
         $handler = ltrim(str_replace('\\', '/', (string) ($page['handler'] ?? '')), '/');
-        if ($handler === '' || str_contains($handler, '..') || !preg_match('/^[a-z0-9][a-z0-9_\/-]*\.php$/', $handler)) {
-            throw new HttpException(422, 'Invalid page handler');
+        if (str_starts_with($handler, 'controllers/pages/')) {
+            $handler = substr($handler, strlen('controllers/pages/'));
         }
-        return PAGES_DIR . '/' . $handler;
+        if ($handler === '' || str_contains($handler, '..') || !preg_match('#^[a-z0-9][a-z0-9_/-]*\.php$#', $handler)) {
+            throw new HttpException(422, 'Invalid page script');
+        }
+        return PAGE_SCRIPTS_DIR . '/' . $handler;
     }
 
     private function deleteFiles(array $page): void
     {
         $view = (string) ($page['view'] ?? '');
-        if (View::validName($view) && str_starts_with($view, 'pages/')) {
+        if (View::validName($view)) {
             $file = VIEWS . '/' . $view . '.php';
             if (is_file($file)) {
                 @unlink($file);
             }
         }
         $handler = ltrim(str_replace('\\', '/', (string) ($page['handler'] ?? '')), '/');
-        if ($handler !== '' && !str_contains($handler, '..')) {
-            $file = PAGES_DIR . '/' . $handler;
+        if (str_starts_with($handler, 'controllers/pages/')) {
+            $handler = substr($handler, strlen('controllers/pages/'));
+        }
+        if ($handler !== '' && !str_contains($handler, '..') && preg_match('#^[a-z0-9][a-z0-9_/-]*\.php$#', $handler)) {
+            $file = PAGE_SCRIPTS_DIR . '/' . $handler;
             if (is_file($file)) {
                 @unlink($file);
             }
@@ -180,6 +189,47 @@ class PagesController
 
     private function defaultHandler(array $page): string
     {
-        return "<?php\n\nreturn function (\\Novel\\Core\\Request \$request, array \$page): array {\n    return [];\n};\n";
+        $methods = array_map('strtoupper', $page['methods'] ?? ['GET']);
+        $hasGet = in_array('GET', $methods, true);
+        $hasPost = in_array('POST', $methods, true);
+
+        if ($hasGet && $hasPost) {
+            return <<<'PHP'
+<?php
+
+return function (\Novel\Core\Request $request, array $page): array {
+    if ($request->method === 'POST') {
+        // logic for post here 
+        return [];
+    }
+
+    // logic for get here
+    return [];
+};
+
+PHP;
+        }
+
+        if ($hasPost) {
+            return <<<'PHP'
+<?php
+
+return function (\Novel\Core\Request $request, array $page): array {
+    // logic for post here 
+    return [];
+};
+
+PHP;
+        }
+
+        return <<<'PHP'
+<?php
+
+return function (\Novel\Core\Request $request, array $page): array {
+    // logic for get here
+    return [];
+};
+
+PHP;
     }
 }

@@ -4,7 +4,7 @@ namespace Novel\Core;
 /**
  * Small per-session preferences for the two designer editors.
  *
- * The URL owns the selected view (?view=name); these preferences are only a
+ * The URL owns the selected page (?page=name); these preferences are only a
  * fallback for that, plus UI state that would be noise in the URL (preview
  * width, RTL, panel, active code tab). Values are whitelisted so a crafted
  * request cannot store arbitrary strings.
@@ -52,18 +52,18 @@ class EditorPreferences
     /** Normalise raw preferences. Public so it can be unit tested without a session. */
     public static function clean(string $editor, array $raw, array $views = []): array
     {
-        $view = self::view($raw['view'] ?? null, $views);
+        $page = self::page($raw['page'] ?? $raw['view'] ?? null, $views);
 
         if ($editor === 'code') {
             return [
-                'view' => $view,
+                'page' => $page,
                 'tab'  => self::tab($raw['tab'] ?? null),
             ];
         }
 
         if ($editor === 'views') {
             return [
-                'view'  => $view,
+                'page'  => $page,
                 'width' => self::width($raw['width'] ?? null),
                 'rtl'   => self::flag($raw['rtl'] ?? false),
                 'panel' => self::flag($raw['panel'] ?? false),
@@ -73,7 +73,7 @@ class EditorPreferences
         return [];
     }
 
-    private static function view($value, array $views): ?string
+    private static function page($value, array $views): ?string
     {
         if (!is_string($value) || $value === '') {
             return null;
@@ -94,7 +94,10 @@ class EditorPreferences
 
     private static function tab($value): string
     {
-        return in_array($value, ['php', 'css', 'js'], true) ? $value : 'php';
+        if ($value === 'php') {
+            return 'view';
+        }
+        return in_array($value, ['view', 'script', 'css', 'js'], true) ? $value : 'view';
     }
 
     private static function flag($value): bool

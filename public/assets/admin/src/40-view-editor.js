@@ -4,7 +4,7 @@ window.viewEditor = function (cfg) {
     views: cfg.views,
     rules: cfg.rules,
     lang: cfg.lang || 'en',
-    name: CMS_initialEditorView(cfg),
+    name: CMS_initialEditorPage(cfg),
     fields: [], values: {}, byPos: {},
     saving: false,
     error: '',
@@ -22,7 +22,7 @@ window.viewEditor = function (cfg) {
 
     persist() {
       return this.savePrefs('views', {
-        view: this.name,
+        page: this.name,
         width: this.width,
         rtl: this.rtl,
         panel: this.sideOpen,
@@ -55,7 +55,7 @@ window.viewEditor = function (cfg) {
         return this.flash(r.error, 'danger');
       }
       this.name = name;
-      this.setViewParam(name);
+      this.setPageParam(name);
       this.fields = r.fields || [];
       this.values = r.values || {};
       this.byPos = r.byPos || {};
@@ -105,7 +105,7 @@ window.viewEditor = function (cfg) {
 
     /** Save translation-backed values. Button/link text is hardcoded from its modal. */
     async save() {
-      if (!this.fields.length) return this.flash('This view has no editable fields', 'warning');
+      if (!this.fields.length) return this.flash('This page has no editable fields', 'warning');
       this.saving = true;
       const failed = [];
       let saved = 0;

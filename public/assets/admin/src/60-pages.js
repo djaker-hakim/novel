@@ -110,8 +110,8 @@ window.pagesEditor = function (cfg) {
     syncDefaults() {
       if (this.form.id) return;
       const slug = this.form.slug || slugify(this.form.title);
-      if (!this.routeTouched) this.form.route = slug ? '/' + slug : '';
-      if (!this.viewTouched) this.form.view = slug ? 'pages/' + slug : 'pages/';
+      if (!this.routeTouched) this.form.route = slug ? '/{lang}/' + slug : '/{lang}/';
+      if (!this.viewTouched) this.form.view = slug ? slug : '';
       if (!this.scriptTouched) this.form.script = slug ? slug + '.php' : '';
     },
 
@@ -188,8 +188,8 @@ function emptyPageForm() {
     id: '',
     title: '',
     slug: '',
-    route: '',
-    view: 'pages/',
+    route: '/{lang}/',
+    view: '',
     script: '',
     methods: ['GET'],
     enabled: true,

@@ -57,24 +57,28 @@ window.CMS_flash = function () {
   };
 };
 
-// ---- editor state: the URL owns the selected view, the session owns UI preferences.
-window.CMS_initialEditorView = function (cfg) {
+// ---- editor state: the URL owns the selected page, the session owns UI preferences.
+window.CMS_initialEditorPage = function (cfg) {
   const views = Array.isArray(cfg.views) ? cfg.views : [];
-  const requested = new URLSearchParams(window.location.search).get('view');
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('page') || params.get('view');
   if (requested && views.includes(requested)) return requested;
-  const saved = cfg.prefs && cfg.prefs.view;
+  const saved = cfg.prefs && (cfg.prefs.page || cfg.prefs.view);
   if (saved && views.includes(saved)) return saved;
   return views[0] || '';
 };
+window.CMS_initialEditorView = window.CMS_initialEditorPage;
 
 window.CMS_editorState = function () {
   return {
-    setViewParam(name) {
+    setPageParam(name) {
       const url = new URL(window.location.href);
-      if (name) url.searchParams.set('view', name);
-      else url.searchParams.delete('view');
+      url.searchParams.delete('view');
+      if (name) url.searchParams.set('page', name);
+      else url.searchParams.delete('page');
       window.history.replaceState(window.history.state, '', url.toString());
     },
+    setViewParam(name) { this.setPageParam(name); },
 
     savePrefs(editor, prefs) {
       return CMS_api('api/prefs', { editor, prefs });
@@ -322,7 +326,7 @@ window.viewEditor = function (cfg) {
     views: cfg.views,
     rules: cfg.rules,
     lang: cfg.lang || 'en',
-    name: CMS_initialEditorView(cfg),
+    name: CMS_initialEditorPage(cfg),
     fields: [], values: {}, byPos: {},
     saving: false,
     error: '',
@@ -340,7 +344,7 @@ window.viewEditor = function (cfg) {
 
     persist() {
       return this.savePrefs('views', {
-        view: this.name,
+        page: this.name,
         width: this.width,
         rtl: this.rtl,
         panel: this.sideOpen,
@@ -373,7 +377,7 @@ window.viewEditor = function (cfg) {
         return this.flash(r.error, 'danger');
       }
       this.name = name;
-      this.setViewParam(name);
+      this.setPageParam(name);
       this.fields = r.fields || [];
       this.values = r.values || {};
       this.byPos = r.byPos || {};
@@ -423,7 +427,7 @@ window.viewEditor = function (cfg) {
 
     /** Save translation-backed values. Button/link text is hardcoded from its modal. */
     async save() {
-      if (!this.fields.length) return this.flash('This view has no editable fields', 'warning');
+      if (!this.fields.length) return this.flash('This page has no editable fields', 'warning');
       this.saving = true;
       const failed = [];
       let saved = 0;
@@ -451,14 +455,16 @@ window.codeEditor = function (cfg) {
   return {
     views: cfg.views,
     lang: cfg.lang || 'en',
-    name: CMS_initialEditorView(cfg),
+    name: CMS_initialEditorPage(cfg),
     source: '', lastSaved: '', dirty: false,
-    tab: (cfg.prefs && cfg.prefs.tab) || 'php',
+    tab: ((cfg.prefs && cfg.prefs.tab) === 'php' ? 'view' : (cfg.prefs && cfg.prefs.tab)) || 'view',
     assets: {
       css: { exists: false, url: '', source: '' },
       js:  { exists: false, url: '', source: '' },
     },
     assetLast: { css: '', js: '' },
+    script: { exists: false, handler: '', source: '', page_id: null },
+    scriptLast: '',
     errors: [], fields: [], vars: [], backups: [],
     parse: null, line: null,
     timer: null,
@@ -469,26 +475,33 @@ window.codeEditor = function (cfg) {
     init() { this.open(this.name); },
 
     persist() {
-      return this.savePrefs('code', { view: this.name, tab: this.tab });
+      return this.savePrefs('code', { page: this.name, tab: this.tab });
     },
 
     currentText() {
-      return this.tab === 'php' ? this.source : (this.assets[this.tab]?.source || '');
+      if (this.tab === 'view') return this.source;
+      if (this.tab === 'script') return this.script.source || '';
+      return this.assets[this.tab]?.source || '';
     },
 
     languageFor(tab) {
-      return tab === 'php' ? 'php' : (tab === 'css' ? 'css' : 'javascript');
+      if (tab === 'view' || tab === 'script') return 'php';
+      return tab === 'css' ? 'css' : 'javascript';
     },
 
     syncDirty() {
       const assetsDirty = ['css', 'js'].some(t => (this.assets[t]?.source || '') !== (this.assetLast[t] || ''));
-      this.dirty = this.source !== this.lastSaved || assetsDirty;
+      const scriptDirty = (this.script.source || '') !== (this.scriptLast || '');
+      this.dirty = this.source !== this.lastSaved || scriptDirty || assetsDirty;
     },
 
     switchTab(tab) {
       this.tab = tab;
+      this.parse = null;
+      this.line = null;
       this.persist();
       clearTimeout(this.timer);
+      if (tab === 'view' || tab === 'script') this.timer = setTimeout(() => this.refresh(), 100);
       this.$nextTick(() => this.syncEditor());
     },
 
@@ -499,7 +512,9 @@ window.codeEditor = function (cfg) {
 
     syncEditor() {
       if (!this.$refs.code || !window.monaco) return;
-      if (this.tab !== 'php' && !this.assets[this.tab]?.exists) return;
+      if ((this.tab === 'css' || this.tab === 'js') && !this.assets[this.tab]?.exists) return;
+      if (this.tab === 'script' && !this.script.page_id) return;
+      if (this.tab === 'script' && !this.script.exists) return;
       const host = this.$refs.code;
       if (!editor) {
         editor = window.monaco.editor.create(host, {
@@ -512,7 +527,8 @@ window.codeEditor = function (cfg) {
         });
         editor.onDidChangeModelContent(() => {
           const text = editor.getValue();
-          if (this.tab === 'php') this.source = text;
+          if (this.tab === 'view') this.source = text;
+          else if (this.tab === 'script') this.script.source = text;
           else this.assets[this.tab].source = text;
           this.schedule();
         });
@@ -536,8 +552,17 @@ window.codeEditor = function (cfg) {
         js:  { exists: !!(r.assets?.js?.exists),  url: r.assets?.js?.url  || '', source: r.assets?.js?.source  || '' },
       };
       this.assetLast = { css: this.assets.css.source, js: this.assets.js.source };
-      this.tab = this.tab === 'css' || this.tab === 'js' ? this.tab : 'php';
-      this.setViewParam(name);
+      this.script = {
+        exists: !!(r.script?.exists),
+        handler: r.script?.handler || '',
+        source: r.script?.source || '',
+        page_id: r.script?.page_id || null,
+      };
+      this.scriptLast = this.script.source;
+      const allowed = ['view', 'script', 'css', 'js'];
+      this.tab = allowed.includes(this.tab) ? this.tab : 'view';
+      if (this.tab === 'script' && !this.script.page_id) this.tab = 'view';
+      this.setPageParam(name);
       this.syncDirty();
       this.apply(r);
       this.backups = r.backups;
@@ -554,15 +579,24 @@ window.codeEditor = function (cfg) {
 
     schedule() {
       this.syncDirty();
-      if (this.tab !== 'php') return;
+      if (this.tab !== 'view' && this.tab !== 'script') return;
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.refresh(), 400);
     },
 
     async refresh() {
+      if (this.tab === 'script') return this.refreshScript();
       const r = await CMS_api('api/code/draft', { name: this.name, source: this.source });
       if (!r.ok) return this.flash(r.error, 'danger');
       this.apply(r);
+      this.parse = r.parse || null;
+      this.line = r.line || null;
+    },
+
+    async refreshScript() {
+      if (!this.script.page_id) { this.parse = null; this.line = null; return; }
+      const r = await CMS_api('api/code/script/draft', { name: this.name, source: this.script.source || '' });
+      if (!r.ok) return this.flash(r.error, 'danger');
       this.parse = r.parse || null;
       this.line = r.line || null;
     },
@@ -575,7 +609,8 @@ window.codeEditor = function (cfg) {
     },
 
     async save() {
-      if (this.tab === 'php') return this.saveCode();
+      if (this.tab === 'view') return this.saveCode();
+      if (this.tab === 'script') return this.saveScript();
       return this.saveAsset();
     },
 
@@ -588,12 +623,24 @@ window.codeEditor = function (cfg) {
       this.lastSaved = this.source;
       this.syncDirty();
       this.backups = r.backups;
-      this.flash('Saved. A backup of the previous version is kept.', 'success');
+      this.flash('View saved. A backup of the previous version is kept.', 'success');
+    },
+
+    async saveScript() {
+      if (!this.script.page_id) return this.flash('No page uses this view', 'warning');
+      const r = await CMS_api('api/code/script/save', { name: this.name, source: this.script.source || '' });
+      if (!r.ok) return this.flash(r.error, 'danger');
+      this.script.exists = true;
+      this.script.handler = r.handler || this.script.handler;
+      this.script.source = r.source;
+      this.scriptLast = r.source;
+      this.syncDirty();
+      this.flash('PHP saved. A backup of the previous version is kept.', 'success');
     },
 
     async saveAsset() {
       const type = this.tab;
-      if (type === 'php') return;
+      if (type !== 'css' && type !== 'js') return;
       const source = this.assets[type].source || '';
       const r = await CMS_api('api/code/asset/save', { name: this.name, type, source });
       if (!r.ok) return this.flash(r.error, 'danger');
@@ -607,7 +654,8 @@ window.codeEditor = function (cfg) {
 
     async createAsset() {
       const type = this.tab;
-      if (type === 'php') return;
+      if (type === 'script') return this.createScript();
+      if (type !== 'css' && type !== 'js') return;
       const r = await CMS_api('api/code/asset/save', { name: this.name, type, source: this.assets[type].source || '' });
       if (!r.ok) return this.flash(r.error, 'danger');
       this.assets[type].exists = true;
@@ -619,11 +667,25 @@ window.codeEditor = function (cfg) {
       this.$nextTick(() => this.syncEditor());
     },
 
+    async createScript() {
+      if (!this.script.page_id) return this.flash('No page uses this view', 'warning');
+      const source = this.script.source || "<?php\n\nreturn function (\\Novel\\Core\\Request $request, array $page): array {\n    return [];\n};\n";
+      const r = await CMS_api('api/code/script/save', { name: this.name, source });
+      if (!r.ok) return this.flash(r.error, 'danger');
+      this.script.exists = true;
+      this.script.handler = r.handler || this.script.handler;
+      this.script.source = r.source;
+      this.scriptLast = r.source;
+      this.syncDirty();
+      this.flash('PHP file created', 'success');
+      this.$nextTick(() => this.syncEditor());
+    },
+
     async restore(file) {
       if (!confirm('Restore this version? The current file is backed up first.')) return;
       const r = await CMS_api('api/code/restore', { name: this.name, file });
       if (!r.ok) return this.flash(r.error, 'danger');
-      this.tab = 'php';
+      this.tab = 'view';
       this.persist();
       this.source = r.source;
       this.lastSaved = r.source;
@@ -748,8 +810,8 @@ window.pagesEditor = function (cfg) {
     syncDefaults() {
       if (this.form.id) return;
       const slug = this.form.slug || slugify(this.form.title);
-      if (!this.routeTouched) this.form.route = slug ? '/' + slug : '';
-      if (!this.viewTouched) this.form.view = slug ? 'pages/' + slug : 'pages/';
+      if (!this.routeTouched) this.form.route = slug ? '/{lang}/' + slug : '/{lang}/';
+      if (!this.viewTouched) this.form.view = slug ? slug : '';
       if (!this.scriptTouched) this.form.script = slug ? slug + '.php' : '';
     },
 
@@ -826,8 +888,8 @@ function emptyPageForm() {
     id: '',
     title: '',
     slug: '',
-    route: '',
-    view: 'pages/',
+    route: '/{lang}/',
+    view: '',
     script: '',
     methods: ['GET'],
     enabled: true,

@@ -36,7 +36,6 @@
           <th>Route</th>
           <th>Methods</th>
           <th>View</th>
-          <th>Script</th>
           <th>Status</th>
           <th></th>
         </tr>
@@ -49,7 +48,7 @@
               <div class="cell-sub"><code x-text="p.slug"></code></div>
             </td>
             <td>
-              <code x-text="'/{lang}' + p.route"></code>
+              <code x-text="p.route"></code>
             </td>
             <td>
               <div class="method-pills">
@@ -59,13 +58,12 @@
               </div>
             </td>
             <td><code x-text="p.view"></code></td>
-            <td><code x-text="p.handler"></code></td>
             <td>
               <span class="status-pill" :class="p.enabled ? 'is-on' : 'is-off'" x-text="p.enabled ? 'Enabled' : 'Disabled'"></span>
             </td>
             <td class="actions">
               <button type="button" @click="openEdit(p)">Edit</button>
-              <a class="btn-link" :href="CMS.base + '/admin/code?view=' + encodeURIComponent(p.view)">Open view</a>
+              <a class="btn-link" :href="CMS.base + '/admin/code?page=' + encodeURIComponent(p.view)">Open page</a>
               <button type="button" class="danger" @click="confirmDelete(p)">Delete</button>
             </td>
           </tr>
@@ -83,7 +81,10 @@
 
   <div class="modal" x-show="open" @keydown.escape.window="closeModal()" @click.self="closeModal()">
     <div class="box pages-modal">
-      <h2 x-text="form.id ? 'Edit page' : 'New page'"></h2>
+      <div class="modal-head">
+        <h2 x-text="form.id ? 'Edit page' : 'New page'"></h2>
+        <button type="button" class="icon-btn" @click="closeModal()" aria-label="Close">×</button>
+      </div>
 
       <label>Title
         <input type="text" x-model="form.title" @input="titleChanged()" placeholder="Pricing">
@@ -100,37 +101,28 @@
 
       <div class="form-break">
         <div class="form-break-title">Advanced</div>
-        <p class="hint">Route is relative to the language prefix. <code>/{lang}</code> is added automatically (e.g. <code>/pricing</code> becomes <code>/en/pricing</code>, <code>/fr/pricing</code>).</p>
       </div>
 
       <label>Route
-        <div class="input-prefix">
-          <span>/{lang}</span>
-          <input type="text" x-model="form.route" @input="routeTouched = true" placeholder="/pricing">
-        </div>
+        <input type="text" x-model="form.route" @input="routeTouched = true" placeholder="/{lang}/pricing">
+        <span class="hint">Use <code>/{lang}/...</code> for localized pages (e.g. <code>/en/pricing</code>) or write a direct path like <code>/pricing</code>.</span>
       </label>
 
       <label>View
-        <input type="text" x-model="form.view" @input="viewTouched = true" placeholder="pages/pricing">
+        <input type="text" x-model="form.view" @input="viewTouched = true" placeholder="pricing">
       </label>
 
       <label>Script
         <input type="text" x-model="form.script" @input="scriptTouched = true" placeholder="pricing.php">
-        <span class="hint">Path under <code>pages/</code>. No script code editor in this modal.</span>
       </label>
 
       <div class="field-group">
         <span class="field-label">Methods</span>
-        <div class="method-pills method-pills-select">
-          <label class="pill-option">
-            <input type="checkbox" value="GET" :checked="form.methods.includes('GET')" @change="toggleMethod('GET')">
-            <span class="pill pill-get">GET</span>
-          </label>
-          <label class="pill-option">
-            <input type="checkbox" value="POST" :checked="form.methods.includes('POST')" @change="toggleMethod('POST')">
-            <span class="pill pill-post">POST</span>
-          </label>
+        <div class="method-toggle" role="group" aria-label="HTTP methods">
+          <button type="button" class="method-btn method-get" :class="{ active: form.methods.includes('GET') }" :aria-pressed="form.methods.includes('GET') ? 'true' : 'false'" @click="toggleMethod('GET')">GET</button>
+          <button type="button" class="method-btn method-post" :class="{ active: form.methods.includes('POST') }" :aria-pressed="form.methods.includes('POST') ? 'true' : 'false'" @click="toggleMethod('POST')">POST</button>
         </div>
+        <span class="hint">Choose which HTTP methods this page accepts.</span>
       </div>
 
       <p class="err" x-show="err" x-text="err"></p>
@@ -143,7 +135,10 @@
 
   <div class="modal" x-show="deleteOpen" @keydown.escape.window="deleteOpen = false" @click.self="deleteOpen = false">
     <div class="box pages-modal pages-modal-sm">
-      <h2>Delete page</h2>
+      <div class="modal-head">
+        <h2>Delete page</h2>
+        <button type="button" class="icon-btn" @click="deleteOpen = false" aria-label="Close">×</button>
+      </div>
       <p>Delete <strong x-text="deleteTarget ? deleteTarget.title : ''"></strong> <code x-text="deleteTarget ? deleteTarget.route : ''"></code>?</p>
       <label class="inline">
         <input type="checkbox" x-model="deleteFiles">

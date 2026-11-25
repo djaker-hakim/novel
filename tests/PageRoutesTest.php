@@ -20,19 +20,19 @@ class PageRoutesTest extends TestCase
         PageEnv::reset();
     }
 
-    public function testRegistersEnabledPages(): void
+    public function testRegistersLocalizedAndDirectPages(): void
     {
         PageStore::save([
-            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/pricing',
-            'methods' => ['GET'], 'view' => 'pages/pricing', 'handler' => 'pricing.php', 'enabled' => true,
+            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/{lang}/pricing',
+            'methods' => ['GET'], 'view' => 'pricing', 'handler' => 'pricing.php', 'enabled' => true,
         ]);
         PageStore::save([
-            'title' => 'Contact2', 'slug' => 'contact2', 'route' => '/contact2',
-            'methods' => ['GET', 'POST'], 'view' => 'pages/contact2', 'handler' => 'contact2.php', 'enabled' => true,
+            'title' => 'Promo', 'slug' => 'promo', 'route' => '/promo',
+            'methods' => ['GET', 'POST'], 'view' => 'promo', 'handler' => 'promo.php', 'enabled' => true,
         ]);
         PageStore::save([
-            'title' => 'Disabled', 'slug' => 'disabled', 'route' => '/disabled',
-            'methods' => ['GET'], 'view' => 'pages/disabled', 'handler' => 'disabled.php', 'enabled' => false,
+            'title' => 'Disabled', 'slug' => 'disabled', 'route' => '/{lang}/disabled',
+            'methods' => ['GET'], 'view' => 'disabled', 'handler' => 'disabled.php', 'enabled' => false,
         ]);
 
         $router = new Router();
@@ -40,16 +40,19 @@ class PageRoutesTest extends TestCase
         PageRoutes::register($router, $L);
 
         $routes = $router->routes();
-        $this->assertCount(3, $routes); // pricing GET + contact2 GET + contact2 POST
+        $this->assertCount(3, $routes);
 
-        $patterns = array_map(fn($r) => [$r['methods'], $r['pattern']], $routes);
-        $this->assertContains([['GET'], '/{lang:en|fr|ar}/pricing'], $patterns);
-        $this->assertContains([['GET'], '/{lang:en|fr|ar}/contact2'], $patterns);
-        $this->assertContains([['POST'], '/{lang:en|fr|ar}/contact2'], $patterns);
+        $this->assertSame(['GET'], $routes[0]['methods']);
+        $this->assertSame('/{lang:en|fr|ar}/pricing', $routes[0]['pattern']);
+        $this->assertContains('lang', $routes[0]['middleware']);
+
+        $this->assertSame('/promo', $routes[1]['pattern']);
+        $this->assertSame([], $routes[1]['middleware']);
+        $this->assertSame('/promo', $routes[2]['pattern']);
+        $this->assertSame(['POST'], $routes[2]['methods']);
 
         foreach ($routes as $route) {
             $this->assertSame([\Novel\Controllers\SiteController::class, 'dynamic'], $route['handler']);
-            $this->assertContains('lang', $route['middleware']);
         }
     }
 }

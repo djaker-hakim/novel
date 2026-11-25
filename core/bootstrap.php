@@ -4,7 +4,7 @@ define('STORAGE', ROOT . '/storage');
 define('VIEWS', ROOT . '/views');
 define('LANG_DIR', ROOT . '/lang');
 define('PUBLIC_DIR', ROOT . '/public');
-define('PAGES_DIR', ROOT . '/pages');
+define('PAGE_SCRIPTS_DIR', ROOT . '/controllers/pages');
 
 $GLOBALS['config'] = require ROOT . '/config.php';
 

@@ -28,15 +28,45 @@ class PageStore
         return $pages[$id] ?? null;
     }
 
+    public static function findByView(string $view): ?array
+    {
+        $view = self::normalizeView($view);
+        foreach (self::all() as $page) {
+            if (self::normalizeView((string) ($page['view'] ?? '')) === $view) {
+                return $page;
+            }
+        }
+        return null;
+    }
+
+    public static function handlerFile(string $handler): ?string
+    {
+        $handler = self::normalizeHandler($handler);
+        if (!self::isValidHandler($handler)) {
+            return null;
+        }
+        return PAGE_SCRIPTS_DIR . '/' . $handler;
+    }
+
     public static function matchRequest(Request $request): ?array
     {
-        $path = self::normalizeRoute(self::stripLang($request->path));
+        $path = self::normalizePath($request->path);
         $method = strtoupper($request->method === 'HEAD' ? 'GET' : $request->method);
+        $lang = self::requestLang($path);
 
         foreach (self::enabled() as $page) {
             $route = self::normalizeRoute((string) ($page['route'] ?? ''));
             $methods = array_map('strtoupper', $page['methods'] ?? ['GET']);
-            if ($route === $path && in_array($method, $methods, true)) {
+            if (!in_array($method, $methods, true)) {
+                continue;
+            }
+            if (self::routeHasLang($route)) {
+                if ($lang !== null && self::replaceLang($route, $lang) === $path) {
+                    return $page;
+                }
+                continue;
+            }
+            if ($route === $path) {
                 return $page;
             }
         }
@@ -96,9 +126,9 @@ class PageStore
         $title = trim((string) ($input['title'] ?? ($existing['title'] ?? '')));
         $slug = self::normalizeSlug((string) ($input['slug'] ?? ($existing['slug'] ?? '')));
         $routeIn = trim((string) ($input['route'] ?? ''));
-        $route = self::normalizeRoute($routeIn !== '' ? $routeIn : ($existing['route'] ?? '/' . $slug));
+        $route = self::normalizeRoute($routeIn !== '' ? $routeIn : ($existing['route'] ?? '/{lang}/' . $slug));
         $viewIn = trim((string) ($input['view'] ?? ''));
-        $view = self::normalizeView($viewIn !== '' ? $viewIn : ($existing['view'] ?? 'pages/' . $slug));
+        $view = self::normalizeView($viewIn !== '' ? $viewIn : ($existing['view'] ?? $slug));
         $handlerIn = trim((string) ($input['handler'] ?? ''));
         $handler = self::normalizeHandler($handlerIn !== '' ? $handlerIn : ($existing['handler'] ?? $slug . '.php'));
         $enabled = array_key_exists('enabled', $input) ? (bool) $input['enabled'] : (bool) ($existing['enabled'] ?? true);
@@ -119,20 +149,20 @@ class PageStore
         if ($slug === '' || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             return ['ok' => false, 'error' => 'Slug must use lowercase letters, numbers and hyphens'];
         }
-        if ($route === '/' || $route === '') {
+        if ($route === '' || $route === '/') {
             return ['ok' => false, 'error' => 'Route is required'];
         }
-        if (!preg_match('#^/[a-z0-9]+(?:[/-][a-z0-9]+)*$#', $route)) {
-            return ['ok' => false, 'error' => 'Route must look like /pricing or /team/about'];
+        if (!self::isValidRoute($route)) {
+            return ['ok' => false, 'error' => 'Route must look like /{lang}, /{lang}/pricing or /pricing'];
         }
         if (self::isReservedRoute($route)) {
             return ['ok' => false, 'error' => 'Route is reserved'];
         }
-        if (!View::validName($view) || !str_starts_with($view, 'pages/')) {
-            return ['ok' => false, 'error' => 'View must be a valid name under pages/'];
+        if (!View::validName($view)) {
+            return ['ok' => false, 'error' => 'View must be a valid view name'];
         }
-        if ($handler === '' || !preg_match('/^[a-z0-9][a-z0-9_\/-]*\.php$/', $handler) || str_contains($handler, '..')) {
-            return ['ok' => false, 'error' => 'Handler must be a valid .php file name'];
+        if (!self::isValidHandler($handler)) {
+            return ['ok' => false, 'error' => 'Script must be a valid .php file name'];
         }
 
         foreach (self::all() as $otherId => $other) {
@@ -142,7 +172,8 @@ class PageStore
             if (($other['slug'] ?? '') === $slug) {
                 return ['ok' => false, 'error' => 'Slug already exists'];
             }
-            if (self::normalizeRoute((string) ($other['route'] ?? '')) === $route) {
+            $otherRoute = self::normalizeRoute((string) ($other['route'] ?? ''));
+            if ($otherRoute === $route) {
                 $otherMethods = array_map('strtoupper', $other['methods'] ?? ['GET']);
                 if (array_intersect($methods, $otherMethods)) {
                     return ['ok' => false, 'error' => 'Route + method already exists'];
@@ -151,8 +182,8 @@ class PageStore
             if (($other['view'] ?? '') === $view) {
                 return ['ok' => false, 'error' => 'View already used by another page'];
             }
-            if (($other['handler'] ?? '') === $handler) {
-                return ['ok' => false, 'error' => 'Handler already used by another page'];
+            if (self::normalizeHandler((string) ($other['handler'] ?? '')) === $handler) {
+                return ['ok' => false, 'error' => 'Script already used by another page'];
             }
         }
 
@@ -183,42 +214,88 @@ class PageStore
 
     public static function normalizeRoute(string $route): string
     {
-        $route = '/' . trim(strtolower($route), '/');
-        return $route === '/' ? '/' : preg_replace('#/+#', '/', $route);
+        $route = trim(str_replace('\\', '/', $route));
+        $route = preg_replace('#/+#', '/', $route) ?? $route;
+        $route = '/' . ltrim($route, '/');
+        $route = preg_replace('#/\{lang\}#i', '/{lang}', $route) ?? $route;
+        if ($route !== '/' && $route !== '/{lang}') {
+            $route = rtrim($route, '/');
+        }
+        return $route === '' ? '/' : $route;
+    }
+
+    public static function normalizePath(string $path): string
+    {
+        $path = '/' . trim(str_replace('\\', '/', $path), '/');
+        return $path === '' ? '/' : preg_replace('#/+#', '/', $path);
     }
 
     public static function normalizeView(string $view): string
     {
         $view = trim(str_replace('\\', '/', $view), '/');
-        return preg_replace('#/+#', '/', $view);
+        return preg_replace('#/+#', '/', $view) ?? $view;
     }
 
     public static function normalizeHandler(string $handler): string
     {
         $handler = trim(str_replace('\\', '/', $handler), '/');
-        return preg_replace('#/+#', '/', $handler);
+        $handler = preg_replace('#/+#', '/', $handler) ?? $handler;
+        if (str_starts_with($handler, 'controllers/pages/')) {
+            $handler = substr($handler, strlen('controllers/pages/'));
+        }
+        return $handler;
     }
 
-    private static function stripLang(string $path): string
+    public static function routeHasLang(string $route): bool
+    {
+        return str_contains(self::normalizeRoute($route), '{lang}');
+    }
+
+    public static function replaceLang(string $route, string $lang): string
+    {
+        return str_replace('{lang}', $lang, self::normalizeRoute($route));
+    }
+
+    private static function requestLang(string $path): ?string
     {
         $parts = explode('/', trim($path, '/'));
-        if ($parts && Lang::valid($parts[0])) {
-            array_shift($parts);
+        $first = $parts[0] ?? '';
+        return $first !== '' && Lang::valid($first) ? $first : null;
+    }
+
+    private static function isValidRoute(string $route): bool
+    {
+        if ($route === '/{lang}') {
+            return true;
         }
-        return '/' . implode('/', $parts);
+        return (bool) preg_match('#^/(?:\{lang\}/)?[a-z0-9]+(?:[/-][a-z0-9]+)*$#', $route);
+    }
+
+    private static function isValidHandler(string $handler): bool
+    {
+        return $handler !== ''
+            && !str_contains($handler, '..')
+            && preg_match('#^[a-z0-9][a-z0-9_/-]*\.php$#', $handler);
     }
 
     private static function isReservedRoute(string $route): bool
     {
-        $reserved = ['/admin', '/api'];
-        foreach ($reserved as $r) {
-            if ($route === $r || str_starts_with($route, $r . '/')) {
+        $route = self::normalizeRoute($route);
+        $local = self::routeHasLang($route)
+            ? '/' . ltrim(substr($route, strlen('/{lang}')), '/')
+            : $route;
+        $local = self::normalizePath($local);
+
+        foreach (['/admin', '/api'] as $reserved) {
+            if ($local === $reserved || str_starts_with($local, $reserved . '/')) {
                 return true;
             }
         }
-        // Static site routes currently defined
-        if (in_array($route, ['/about', '/contact'], true)) {
-            return true;
+        if (!self::routeHasLang($route)) {
+            $first = explode('/', trim($route, '/'))[0] ?? '';
+            if ($first !== '' && Lang::valid($first)) {
+                return true; // would collide with /{lang}/... space
+            }
         }
         return false;
     }

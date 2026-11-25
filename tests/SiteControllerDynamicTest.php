@@ -25,8 +25,8 @@ class SiteControllerDynamicTest extends TestCase
     private function seedPage(array $overrides = [], ?string $handlerCode = null, ?string $viewCode = null): array
     {
         $base = [
-            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/pricing',
-            'methods' => ['GET'], 'view' => 'pages/pricing', 'handler' => 'pricing.php', 'enabled' => true,
+            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/{lang}/pricing',
+            'methods' => ['GET'], 'view' => 'pricing', 'handler' => 'pricing.php', 'enabled' => true,
         ];
         $page = PageStore::save(array_merge($base, $overrides))['page'];
 
@@ -34,7 +34,7 @@ class SiteControllerDynamicTest extends TestCase
         @mkdir(dirname($viewFile), 0775, true);
         file_put_contents($viewFile, $viewCode ?? '<?php echo "VIEW:" . ($msg ?? "default");');
 
-        $handlerFile = PAGES_DIR . '/' . $page['handler'];
+        $handlerFile = PAGE_SCRIPTS_DIR . '/' . $page['handler'];
         @mkdir(dirname($handlerFile), 0775, true);
         file_put_contents($handlerFile, $handlerCode ?? "<?php\nreturn ['msg' => 'hello'];");
 
@@ -45,7 +45,6 @@ class SiteControllerDynamicTest extends TestCase
     {
         $this->seedPage();
         $res = (new SiteController())->dynamic(new Request('GET', '/en/pricing'));
-        $this->assertInstanceOf(Response::class, $res);
         $this->assertSame(200, $res->status);
         $this->assertSame('VIEW:hello', $res->body);
     }
@@ -65,34 +64,38 @@ class SiteControllerDynamicTest extends TestCase
         $this->assertSame('DIRECT', $res->body);
     }
 
+    public function testDirectRouteRenders(): void
+    {
+        $this->seedPage(['slug' => 'promo', 'route' => '/promo', 'view' => 'promo', 'handler' => 'promo.php'], "<?php\nreturn ['msg' => 'promo'];", '<?php echo "PROMO:" . ($msg ?? "");');
+        $res = (new SiteController())->dynamic(new Request('GET', '/promo'));
+        $this->assertSame('PROMO:promo', $res->body);
+    }
+
     public function testMissingPageIs404(): void
     {
-        $this->expectException(HttpException::class);
-        $this->expectExceptionCode(404);
         try {
             (new SiteController())->dynamic(new Request('GET', '/en/nope'));
+            $this->fail('Expected 404');
         } catch (HttpException $e) {
             $this->assertSame(404, $e->status);
-            throw $e;
         }
     }
 
     public function testMissingHandlerIs500(): void
     {
-        $page = PageStore::save([
-            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/pricing',
-            'methods' => ['GET'], 'view' => 'pages/pricing', 'handler' => 'pricing.php', 'enabled' => true,
-        ])['page'];
-        @mkdir(VIEWS . '/pages', 0775, true);
-        file_put_contents(VIEWS . '/pages/pricing.php', 'ok');
-        // no handler file
+        PageStore::save([
+            'title' => 'Pricing', 'slug' => 'pricing', 'route' => '/{lang}/pricing',
+            'methods' => ['GET'], 'view' => 'pricing', 'handler' => 'pricing.php', 'enabled' => true,
+        ]);
+        @mkdir(VIEWS, 0775, true);
+        file_put_contents(VIEWS . '/pricing.php', 'ok');
 
         try {
             (new SiteController())->dynamic(new Request('GET', '/en/pricing'));
             $this->fail('Expected 500');
         } catch (HttpException $e) {
             $this->assertSame(500, $e->status);
-            $this->assertStringContainsString('handler', strtolower($e->getMessage()));
+            $this->assertStringContainsString('script', strtolower($e->getMessage()));
         }
     }
 

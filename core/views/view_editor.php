@@ -1,11 +1,11 @@
-<?php partial('_head', ['title' => 'View editor', 'bodyClass' => 'admin views']) ?>
+<?php partial('_head', ['title' => 'Page editor', 'bodyClass' => 'admin views']) ?>
 <div class="ve visual" x-data="viewEditor(<?= e(json_encode(['views' => $views, 'rules' => $rules, 'lang' => $lang, 'prefs' => $prefs], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE)) ?>)" x-init="init()" x-cloak :style="sideOpen ? '' : 'grid-template-columns: 1fr'">
   <section class="main">
     <div class="bar editor-bar">
       <div class="bar-col view-picker">
-        <label for="viewSelect">View</label>
+        <label for="pageSelect">Page</label>
         <div class="select-wrap">
-          <select id="viewSelect" x-model="name" @change="open(name)">
+          <select id="pageSelect" x-model="name" @change="open(name)">
             <template x-for="v in views" :key="v"><option :value="v" x-text="v" :selected="v === name"></option></template>
           </select>
         </div>
@@ -41,7 +41,7 @@
         </button>
         <button type="button" class="primary save-btn" @click="save()" :disabled="saving">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>
-          <span>Save view</span>
+          <span>Save page</span>
         </button>
       </div>
     </div>
@@ -64,7 +64,7 @@
         </li>
       </template>
     </ul>
-    <p class="hint" x-show="!fields.length">This view has no editable fields yet. Add a data-* field in the code editor first.</p>
+    <p class="hint" x-show="!fields.length">This page has no editable fields yet. Add a data-* field in the code editor first.</p>
   </aside>
 
   <div class="modal field-modal" x-show="modalOpen"

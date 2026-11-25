@@ -1,0 +1,75 @@
+{
+  "pages": {
+    "page_demo01home000": {
+      "id": "page_demo01home000",
+      "slug": "home",
+      "title": "Home",
+      "route": "/{lang}",
+      "methods": [
+        "GET"
+      ],
+      "view": "home",
+      "handler": "home.php",
+      "enabled": true,
+      "created_at": "2026-11-25T00:00:00+00:00",
+      "updated_at": "2026-11-25T00:00:00+00:00"
+    },
+    "page_demo02about00": {
+      "id": "page_demo02about00",
+      "slug": "about",
+      "title": "About",
+      "route": "/{lang}/about",
+      "methods": [
+        "GET"
+      ],
+      "view": "about",
+      "handler": "about.php",
+      "enabled": true,
+      "created_at": "2026-11-25T00:00:00+00:00",
+      "updated_at": "2026-11-25T00:00:00+00:00"
+    },
+    "page_demo03contact": {
+      "id": "page_demo03contact",
+      "slug": "contact",
+      "title": "Contact",
+      "route": "/{lang}/contact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "view": "contact",
+      "handler": "contact.php",
+      "enabled": true,
+      "created_at": "2026-11-25T00:00:00+00:00",
+      "updated_at": "2026-11-25T00:00:00+00:00"
+    },
+    "page_demo04service": {
+      "id": "page_demo04service",
+      "slug": "services",
+      "title": "Services",
+      "route": "/{lang}/services",
+      "methods": [
+        "GET"
+      ],
+      "view": "services",
+      "handler": "services.php",
+      "enabled": true,
+      "created_at": "2026-11-25T00:00:00+00:00",
+      "updated_at": "2026-11-25T00:00:00+00:00"
+    },
+    "page_demo05pricing": {
+      "id": "page_demo05pricing",
+      "slug": "pricing",
+      "title": "Pricing",
+      "route": "/{lang}/pricing",
+      "methods": [
+        "GET"
+      ],
+      "view": "pricing",
+      "handler": "pricing.php",
+      "enabled": true,
+      "created_at": "2026-11-25T00:00:00+00:00",
+      "updated_at": "2026-11-25T00:00:00+00:00"
+    }
+  }
+}

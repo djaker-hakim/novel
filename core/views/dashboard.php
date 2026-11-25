@@ -22,7 +22,7 @@
     </a>
     <a class="card" href="<?= e(url('admin/views')) ?>">
       <div class="card-icon">🎨</div>
-      <h2>View editor</h2>
+      <h2>Page editor</h2>
       <p>Change the values of the editable fields on each page, with a live preview.</p>
     </a>
     <a class="card" href="<?= e(url('admin/code')) ?>">

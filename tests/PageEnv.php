@@ -18,9 +18,9 @@ final class PageEnv
         $tmp = sys_get_temp_dir() . '/novel-pages-test-' . bin2hex(random_bytes(4));
         self::$storage = $tmp . '/storage';
         self::$views = $tmp . '/views';
-        self::$pages = $tmp . '/pages';
+        self::$pages = $tmp . '/controllers/pages';
 
-        foreach ([self::$storage . '/cache', self::$storage . '/backups', self::$views . '/pages', self::$pages] as $dir) {
+        foreach ([self::$storage . '/cache', self::$storage . '/backups', self::$views, self::$pages] as $dir) {
             if (!is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
@@ -41,8 +41,8 @@ final class PageEnv
         if (!defined('PUBLIC_DIR')) {
             define('PUBLIC_DIR', self::$root . '/public');
         }
-        if (!defined('PAGES_DIR')) {
-            define('PAGES_DIR', self::$pages);
+        if (!defined('PAGE_SCRIPTS_DIR')) {
+            define('PAGE_SCRIPTS_DIR', self::$pages);
         }
 
         $GLOBALS['config'] = array_merge($GLOBALS['config'] ?? [], [
@@ -71,9 +71,9 @@ final class PageEnv
                 @unlink($f);
             }
         }
-        // Clear generated views/pages handlers
-        self::rrmdir(VIEWS . '/pages');
-        @mkdir(VIEWS . '/pages', 0775, true);
+        // Clear generated views/scripts
+        self::rrmdir(VIEWS);
+        @mkdir(VIEWS, 0775, true);
         self::rrmdir(self::$pages);
         @mkdir(self::$pages, 0775, true);
 

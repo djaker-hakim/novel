@@ -42,6 +42,8 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/api/code/read', [CodeEditorController::class, 'read']);
     $r->post('/api/code/draft', [CodeEditorController::class, 'draft']);
     $r->post('/api/code/save', [CodeEditorController::class, 'save']);
+    $r->post('/api/code/script/draft', [CodeEditorController::class, 'scriptDraft']);
+    $r->post('/api/code/script/save', [CodeEditorController::class, 'scriptSave']);
     $r->post('/api/code/asset/save', [CodeEditorController::class, 'saveAsset']);
     $r->get('/api/code/backups', [CodeEditorController::class, 'backups']);
     $r->post('/api/code/restore', [CodeEditorController::class, 'restore']);
