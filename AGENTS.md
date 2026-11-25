@@ -8,8 +8,8 @@ Orientation file for an AI/code agent with no prior context. Read this first; it
 
 **Novel** is a small PHP 8.2 CMS/framework for shared hosting.
 
-- No database. All state is flat files under `lang/`, `storage/` and `public/`.
-- Composer provides autoloading only; there is no asset build step.
+- Content and source files remain flat files (`lang/`, `views/`, `public/`); structured records (pages, users) are stored in a SQLite database via JMM (`djaker-hakim/jmm`).
+- Composer manages autoloading and dependencies; there is no asset build step.
 - Three admin editors: translations, visual view fields, and raw code.
 - Roles: `designer` (everything) and `editor` (translations only). Designers pass every role check in `Auth::hasRole()`.
 - Languages come from `config.php`: `en`, `fr`, `ar`; `ar` is RTL; default is `en`.
@@ -47,7 +47,7 @@ core/
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
   Pages/                CMS page metadata/store and route registration.
-    PageStore.php         storage/pages.json validation, normalization, CRUD, request matching.
+    PageStore.php         Page metadata validation, normalization, CRUD, request matching (SQLite via JMM).
     PageRoutes.php        Registers enabled CMS pages (localized or direct).
   javascript/           Build/helper scripts (admin JS bundle).
   Middleware/           Novel/CMS middleware.
@@ -57,6 +57,7 @@ core/
     RoleMiddleware.php    Require allowed admin role.
   routes/routes.php     Novel/admin routes; includes routes/web.php.
   Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
+  database/AppDb.php    JMM/SQLite wrapper for structured records (database/novel.sqlite).
   View/Validator.php    Canonical editable data-* field rules.
   View/ViewScanner.php  Parses templates without executing them; finds fields/keys/tags.
   View/Sanitizer.php    HTML whitelist, plain escaping, link scheme filtering.
@@ -74,7 +75,8 @@ public/
   assets/views/         Per-view CSS/JS companions (.gitkeep only in committed state).
   uploads/              User uploads, year/month folders.
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
-storage/                users.json, pages.json, cache/, backups/, sessions/.
+database/              novel.sqlite (JMM). Created on demand.
+storage/                cache/, backups/, sessions/. Legacy *.json.migrated files may remain after import.
 tests/                  PHPUnit tests including Pages backend coverage.
 routes/
   web.php               Site routes + CMS page registration hook.
@@ -174,7 +176,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/{lang}` |
 | GET | `/{lang}/about` |
 | GET, POST | `/{lang}/contact` |
-| GET, POST | `/{lang}<cms-route>` | `SiteController::dynamic` for enabled pages in `storage/pages.json` |
+| GET, POST | `/{lang}<cms-route>` | `SiteController::dynamic` for enabled CMS pages in the SQLite database |
 
 `{lang}` is constrained to the languages in `config.php`, so it cannot swallow `/admin`. Static site routes are registered before CMS page routes; `PageStore` also rejects reserved/colliding routes.
 
@@ -190,6 +192,11 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Consecutive identical saves do not create a duplicate of the newest backup.
 - Backup filenames are strict: `Ymd-His-xxxx.bak`; `backupPath()` validates this.
 
+### `AppDb` (`core/database/AppDb.php`)
+- Thin wrapper around JMM (`djaker-hakim/jmm`, `stm\jmm`). App DB is `database/novel.sqlite`.
+- `AppDb::ensureTable($table)` creates DB/table on demand; `AppDb::table($table)` returns a loaded JMM `Database`.
+- Structured records (pages, users) are stored as JSON bodies in SQLite `(id, body)` tables. File-based backups of the SQLite DB use `Store::backup(AppDb::file(), $group)`.
+
 ### Translations (`lang/<code>.json`)
 - Flat `{ "source key": "translated value" }` map.
 - The key is the source text; missing translation falls back to the key itself.
@@ -198,7 +205,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - `:placeholder` tokens in keys must be present in values; `Lang::placeholders()` enforces this on save.
 
 ### Users
-- `storage/users.json`: `{ "name": { "hash": "...", "role": "designer|editor" } }`.
+- Stored in the JMM SQLite DB (`database/novel.sqlite`, `users` table) as records `{id: username, hash, role}`. Legacy `storage/users.json` is imported once if present.
 - First account is created via `/admin/setup` and is a designer.
 - Passwords use `password_hash`; login uses a dummy hash for timing equalization.
 - 8 failed attempts per IP per 15 minutes are throttled via `storage/cache/login-<hash>.json`.
@@ -208,12 +215,12 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Never put unsaved source/text here. It is only UI state plus a view-name fallback.
 - `EditorPreferences::clean()` whitelists view names, widths (`full` or 320–2000px), booleans and code tabs.
 
-### CMS pages (`storage/pages.json`)
-- `PageStore` stores page metadata as `{ "pages": { "<id>": { ... } } }`.
+### CMS pages (SQLite/JMM)
+- `PageStore` stores page metadata in `database/novel.sqlite` (JMM, `pages` table). Legacy `storage/pages.json` is imported once if present and then renamed to `.json.migrated`.
 - Each page record includes `id`, `slug`, `title`, `route`, `methods`, `view`, `handler`, `enabled`, `created_at`, `updated_at`.
 - `route` can be localized (`/{lang}/pricing`) or direct (`/pricing`); default is `/{lang}/<slug>`.
 - `view` is a view name under `views/` (default `<slug>`). `handler` is a script path under `controllers/pages/` (default `<slug>.php`).
-- Writes go through `Store::mutateJson()` with backup group `pages`. `delete_files=true` also unlinks the view/script files.
+- Page saves/deletes back up the SQLite DB file via `Store::backup(AppDb::file(), 'pages'|'users')` before mutation. `delete_files=true` also unlinks the view/script files.
 
 ---
 
@@ -445,7 +452,7 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 6. Escape output with `e()`; use `asset()`/`url()` helpers rather than hard-coded base paths.
 7. Do not reintroduce a preview pane or panel into `/admin/code`; those belong to `/admin/views`.
 8. Do not auto-load per-view CSS/JS unless explicitly requested.
-9. Avoid adding a database or build tooling; shared-hosting flat-file design is intentional.
+9. Structured records use JMM/SQLite (`database/novel.sqlite`) through `AppDb`/store classes; keep source/content files flat where they already are. Avoid adding a separate database server or heavy build tooling.
 10. Update `README.md` and `tests/` when adding user-facing editor behaviour.
 
 ---
@@ -483,4 +490,4 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 | Debug save/backups | `core/Storage/Store.php` and the controller's `save*` method |
 | Debug translations | `core/I18n/Lang.php`, `LangEditorController.php`, `lang/<code>.json` |
 | Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
-| Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `storage/pages.json`, `controllers/pages/` |
+| Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `database/novel.sqlite`, `controllers/pages/` |

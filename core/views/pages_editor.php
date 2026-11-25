@@ -144,7 +144,7 @@
         <input type="checkbox" x-model="deleteFiles">
         <span>Also delete view and script files</span>
       </label>
-      <p class="hint">Page metadata will be removed from <code>storage/pages.json</code>. Files are kept unless you choose to delete them.</p>
+      <p class="hint">Page metadata will be removed from the database. Files are kept unless you choose to delete them.</p>
       <p class="err" x-show="deleteErr" x-text="deleteErr"></p>
       <div class="row">
         <button type="button" class="danger" @click="doDelete()" :disabled="deleting" x-text="deleting ? 'Deleting…' : 'Delete page'"></button>

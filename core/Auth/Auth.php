@@ -1,26 +1,81 @@
 <?php
 namespace Novel\Core;
 /**
- * Users live in storage/users.json: { "name": { "hash": "...", "role": "designer|editor" } }
+ * Users live in database/novel.sqlite (JMM users table): id=username, hash, role.
  * Designers can do everything; editors only edit content.
  */
 class Auth
 {
     public const ROLES = ['designer', 'editor'];
 
-    private static function file(): string
+    private static function legacyFile(): string
     {
         return STORAGE . '/users.json';
     }
 
+    private static function table(): \stm\jmm\Database
+    {
+        AppDb::ensureTable('users');
+        self::migrateLegacy();
+        $db = new \stm\jmm\Database(AppDb::path());
+        $db->autoGenerate = false;
+        $db->primaryKey = 'id';
+        $db->db(AppDb::dbName());
+        return $db->table('users');
+    }
+
+    private static function migrateLegacy(): void
+    {
+        $legacy = self::legacyFile();
+        if (!is_file($legacy)) {
+            return;
+        }
+        $db = new \stm\jmm\Database(AppDb::path());
+        $db->autoGenerate = false;
+        $db->primaryKey = 'id';
+        $db->db(AppDb::dbName());
+        $table = $db->table('users');
+        if (!$table->isEmpty()) {
+            return;
+        }
+        $data = Store::readJson($legacy);
+        if (!is_array($data) || !$data) {
+            return;
+        }
+        foreach ($data as $name => $user) {
+            if (!is_array($user)) {
+                continue;
+            }
+            $db->create([
+                'id'   => (string) $name,
+                'hash' => (string) ($user['hash'] ?? ''),
+                'role' => (string) ($user['role'] ?? 'editor'),
+            ]);
+        }
+        @rename($legacy, $legacy . '.migrated');
+    }
+
+    /** @return array<string,array{hash:string,role:string}> */
     public static function users(): array
     {
-        return Store::readJson(self::file());
+        $users = [];
+        foreach (self::table()->all() as $record) {
+            $row = is_array($record) ? $record : (method_exists($record, 'toArray') ? $record->toArray() : (array) $record);
+            $name = (string) ($row['id'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $users[$name] = [
+                'hash' => (string) ($row['hash'] ?? ''),
+                'role' => (string) ($row['role'] ?? 'editor'),
+            ];
+        }
+        return $users;
     }
 
     public static function hasUsers(): bool
     {
-        return count(self::users()) > 0;
+        return !self::table()->isEmpty();
     }
 
     public static function createUser(string $name, string $password, string $role): void
@@ -34,13 +89,17 @@ class Auth
         if (!in_array($role, self::ROLES, true)) {
             throw new HttpException(422, 'Unknown role');
         }
-        Store::mutateJson(self::file(), function (array $users) use ($name, $password, $role) {
-            if (isset($users[$name])) {
-                throw new HttpException(422, 'That username already exists');
-            }
-            $users[$name] = ['hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => $role];
-            return $users;
-        }, 'users');
+        $db = self::table();
+        $existing = $db->where('id', $name)->first();
+        if ($existing !== null) {
+            throw new HttpException(422, 'That username already exists');
+        }
+        Store::backup(AppDb::file(), 'users');
+        self::table()->create([
+            'id'   => $name,
+            'hash' => password_hash($password, PASSWORD_DEFAULT),
+            'role' => $role,
+        ]);
     }
 
     public static function attempt(Request $request, string $name, string $password): bool

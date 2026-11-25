@@ -5,6 +5,7 @@ final class PageEnv
 {
     public static string $root;
     public static string $storage;
+    public static string $database;
     public static string $views;
     public static string $pages;
 
@@ -17,10 +18,11 @@ final class PageEnv
         self::$root = dirname(__DIR__);
         $tmp = sys_get_temp_dir() . '/novel-pages-test-' . bin2hex(random_bytes(4));
         self::$storage = $tmp . '/storage';
+        self::$database = $tmp . '/database';
         self::$views = $tmp . '/views';
         self::$pages = $tmp . '/controllers/pages';
 
-        foreach ([self::$storage . '/cache', self::$storage . '/backups', self::$views, self::$pages] as $dir) {
+        foreach ([self::$storage . '/cache', self::$storage . '/backups', self::$database, self::$views, self::$pages] as $dir) {
             if (!is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
@@ -31,6 +33,9 @@ final class PageEnv
         }
         if (!defined('STORAGE')) {
             define('STORAGE', self::$storage);
+        }
+        if (!defined('DATABASE_DIR')) {
+            define('DATABASE_DIR', self::$database);
         }
         if (!defined('VIEWS')) {
             define('VIEWS', self::$views);
@@ -63,6 +68,22 @@ final class PageEnv
         if (is_file($file)) {
             @unlink($file);
         }
+        $dbDir = defined('DATABASE_DIR') ? DATABASE_DIR : (STORAGE);
+        foreach (glob($dbDir . '/*.sqlite*') ?: [] as $dbFile) {
+            if (is_file($dbFile)) {
+                @unlink($dbFile);
+            }
+        }
+        foreach (glob(STORAGE . '/*.sqlite*') ?: [] as $dbFile) {
+            if (is_file($dbFile)) {
+                @unlink($dbFile);
+            }
+        }
+        foreach (glob(STORAGE . '/*.json.migrated') ?: [] as $migrated) {
+            if (is_file($migrated)) {
+                @unlink($migrated);
+            }
+        }
         foreach (glob(STORAGE . '/backups/*') ?: [] as $dir) {
             self::rrmdir($dir);
         }
@@ -77,6 +98,9 @@ final class PageEnv
         self::rrmdir(self::$pages);
         @mkdir(self::$pages, 0775, true);
 
+        if (class_exists(\Novel\Core\AppDb::class)) {
+            \Novel\Core\AppDb::reset();
+        }
         \Novel\Core\Lang::$locale = 'en';
         \Novel\Core\Lang::$raw = false;
         \Novel\Core\View::$preview = null;

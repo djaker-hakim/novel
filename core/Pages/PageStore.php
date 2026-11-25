@@ -1,19 +1,66 @@
 <?php
 namespace Novel\Core;
 
+use stm\jmm\Database;
+
 class PageStore
 {
-    private static function file(): string
+    private static function legacyFile(): string
     {
         return STORAGE . '/pages.json';
+    }
+
+    private static function table(): Database
+    {
+        AppDb::ensureTable('pages');
+        self::migrateLegacy();
+        $db = new Database(AppDb::path());
+        $db->autoGenerate = false;
+        $db->primaryKey = 'id';
+        $db->db(AppDb::dbName());
+        return $db->table('pages');
+    }
+
+    private static function migrateLegacy(): void
+    {
+        $legacy = self::legacyFile();
+        if (!is_file($legacy)) {
+            return;
+        }
+        $db = new Database(AppDb::path());
+        $db->autoGenerate = false;
+        $db->primaryKey = 'id';
+        $db->db(AppDb::dbName());
+        $table = $db->table('pages');
+        if (!$table->isEmpty()) {
+            return;
+        }
+        $data = Store::readJson($legacy);
+        $pages = $data['pages'] ?? $data;
+        if (!is_array($pages) || !$pages) {
+            return;
+        }
+        foreach ($pages as $page) {
+            if (!is_array($page) || empty($page['id'])) {
+                continue;
+            }
+            $db->create($page);
+        }
+        @rename($legacy, $legacy . '.migrated');
     }
 
     /** @return array<string,array> */
     public static function all(): array
     {
-        $data = Store::readJson(self::file());
-        $pages = $data['pages'] ?? $data;
-        return is_array($pages) ? $pages : [];
+        $rows = [];
+        foreach (self::table()->all() as $record) {
+            $page = self::toArray($record);
+            $id = (string) ($page['id'] ?? '');
+            if ($id !== '') {
+                $rows[$id] = $page;
+            }
+        }
+        return $rows;
     }
 
     /** @return array<int,array> */
@@ -82,37 +129,29 @@ class PageStore
         }
         $page = $v['page'];
 
-        $saved = null;
-        Store::mutateJson(self::file(), function ($data) use ($page, &$saved) {
-            $pages = $data['pages'] ?? $data;
-            if (!is_array($pages)) {
-                $pages = [];
-            }
-            $pages[$page['id']] = $page;
-            $saved = $page;
-            return ['pages' => $pages];
-        }, 'pages');
+        Store::backup(AppDb::file(), 'pages');
+        $db = self::table();
+        $exists = $db->where('id', $page['id'])->first() !== null;
+        if ($exists) {
+            self::table()->where('id', $page['id'])->update($page);
+        } else {
+            self::table()->create($page);
+        }
 
-        return ['ok' => true, 'page' => $saved];
+        return ['ok' => true, 'page' => $page];
     }
 
     /** @return array{ok:bool,error?:string} */
     public static function delete(string $id): array
     {
-        $found = false;
-        Store::mutateJson(self::file(), function ($data) use ($id, &$found) {
-            $pages = $data['pages'] ?? $data;
-            if (!is_array($pages)) {
-                $pages = [];
-            }
-            if (isset($pages[$id])) {
-                unset($pages[$id]);
-                $found = true;
-            }
-            return ['pages' => $pages];
-        }, 'pages');
-
-        return $found ? ['ok' => true] : ['ok' => false, 'error' => 'Page not found'];
+        $db = self::table();
+        $existing = $db->where('id', $id)->first();
+        if ($existing === null) {
+            return ['ok' => false, 'error' => 'Page not found'];
+        }
+        Store::backup(AppDb::file(), 'pages');
+        self::table()->delete($id);
+        return ['ok' => true];
     }
 
     /** @return array{ok:bool,error?:string,page?:array} */
@@ -254,6 +293,18 @@ class PageStore
     public static function replaceLang(string $route, string $lang): string
     {
         return str_replace('{lang}', $lang, self::normalizeRoute($route));
+    }
+
+    /** @param mixed $record */
+    private static function toArray($record): array
+    {
+        if (is_array($record)) {
+            return $record;
+        }
+        if (is_object($record) && method_exists($record, 'toArray')) {
+            return $record->toArray();
+        }
+        return (array) $record;
     }
 
     private static function requestLang(string $path): ?string

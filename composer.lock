@@ -4,8 +4,53 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "807dc17b5f8735541cb4292d301d1202",
-    "packages": [],
+    "content-hash": "88d95106ce20276895a5518dd5191b06",
+    "packages": [
+        {
+            "name": "djaker-hakim/jmm",
+            "version": "v2.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/djaker-hakim/jmm.git",
+                "reference": "4dcbce69b784002b9e1d9112b242a61814f8a619"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/djaker-hakim/jmm/zipball/4dcbce69b784002b9e1d9112b242a61814f8a619",
+                "reference": "4dcbce69b784002b9e1d9112b242a61814f8a619",
+                "shasum": ""
+            },
+            "require": {
+                "ext-pdo_sqlite": "*",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "stm\\jmm\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "hakim",
+                    "email": "hakiltheknight@gmail.com"
+                }
+            ],
+            "description": "jmm json mini model this is a nosql file database",
+            "support": {
+                "issues": "https://github.com/djaker-hakim/jmm/issues",
+                "source": "https://github.com/djaker-hakim/jmm/tree/v2.0.0"
+            },
+            "time": "2026-11-25T16:52:58+00:00"
+        }
+    ],
     "packages-dev": [
         {
             "name": "myclabs/deep-copy",

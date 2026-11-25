@@ -6,9 +6,18 @@
 /coverage/
 
 # Runtime / writable data
+/database/*.sqlite
+/database/*.sqlite-journal
+/database/*.sqlite-shm
+/database/*.sqlite-wal
 /storage/sessions/
 /storage/cache/
 /storage/backups/
+/storage/*.sqlite
+/storage/*.sqlite-journal
+/storage/*.sqlite-shm
+/storage/*.sqlite-wal
+/storage/*.json.migrated
 /public/uploads/
 
 # Per-view companion assets (keep the directory tracked)

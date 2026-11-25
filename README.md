@@ -8,7 +8,7 @@ Runs on shared hosting. Uses Composer for autoloading (no build step for assets)
 2. Upload the folder. The site can live in the root or in `public/` (the root `.htaccess` forwards to `public/`).
 3. Make `lang/`, `storage/` and `public/uploads/` writable by PHP.
 4. Open `/admin/setup` and create the first account (it is a designer).
-5. Add editors later from `storage/users.json` (role `editor`) or a small script using `\Novel\Core\Auth::createUser()`.
+5. Add editors later through the admin/users flow or a small script using `\Novel\Core\Auth::createUser()` (users are stored in `database/novel.sqlite`).
 
 For local development: `php serve.php` then open http://127.0.0.1:8080.
 Run the tests with `vendor/bin/phpunit`.
@@ -42,7 +42,7 @@ The data-* value is the translation key. Only the fields in `Validator::rules()`
 Controller data for a view goes in the controller. Matching sample data for the view editor's preview goes in `core/Controllers/PreviewData.php`.
 
 ## CMS pages (backend)
-Dynamic public pages can be created without editing route/controller files by hand. Page metadata lives in `storage/pages.json`; each page has a view in `views/` and a script in `controllers/pages/`.
+Dynamic public pages can be created without editing route/controller files by hand. Page metadata lives in `database/novel.sqlite` (JMM/SQLite); each page has a view in `views/` and a script in `controllers/pages/`.
 
 - Routes can be localized (`/{lang}/pricing`) or direct (`/pricing`). Default create route is `/{lang}/<slug>`.
 - Scripts return view data as an `array`, return a `Response`, or return a `Closure(Request $request, array $page): array|Response`.
@@ -51,4 +51,4 @@ Dynamic public pages can be created without editing route/controller files by ha
 - The Code editor can edit page views, page scripts, and per-view CSS/JS assets.
 
 ## Routes
-`core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`. CMS-created pages are registered from `storage/pages.json` after static site routes.
+`core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`. CMS-created pages are registered from the SQLite database after static site routes.

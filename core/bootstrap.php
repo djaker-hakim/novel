@@ -1,6 +1,7 @@
 <?php
 define('ROOT', dirname(__DIR__));
 define('STORAGE', ROOT . '/storage');
+define('DATABASE_DIR', ROOT . '/database');
 define('VIEWS', ROOT . '/views');
 define('LANG_DIR', ROOT . '/lang');
 define('PUBLIC_DIR', ROOT . '/public');
