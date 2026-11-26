@@ -18,7 +18,7 @@
     <form method="post" action="<?= e(url('admin/login')) ?>">
       <?= csrf_field() ?>
       <input type="hidden" name="next" value="<?= e($next) ?>">
-      <label><span>Username</span><input name="username" autocomplete="username" required autofocus></label>
+      <label><span>Username or email</span><input name="username" autocomplete="username" required autofocus></label>
       <label><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
       <button type="submit" class="login-submit">Sign in</button>
     </form>

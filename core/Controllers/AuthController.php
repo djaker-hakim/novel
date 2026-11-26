@@ -33,7 +33,7 @@ class AuthController
             return new Response(View::core('login', ['next' => $next, 'error' => $e->getMessage()]), $e->status);
         }
         if (!$ok) {
-            return new Response(View::core('login', ['next' => $next, 'error' => 'Wrong username or password'] ), 401);
+            return new Response(View::core('login', ['next' => $next, 'error' => 'Wrong username or password']), 401);
         }
         return redirect($next !== '' ? $next : '/admin');
     }
@@ -50,7 +50,12 @@ class AuthController
         if (Auth::hasUsers()) {
             return redirect('/admin/login');
         }
-        return new Response(View::core('setup', ['error' => '']));
+        return new Response(View::core('setup', [
+            'error' => '',
+            'db_name' => (string) config('db_name', 'novel'),
+            'demo' => false,
+            'username' => '',
+        ]));
     }
 
     public function setup(Request $request): Response
@@ -58,18 +63,72 @@ class AuthController
         if (Auth::hasUsers()) {
             throw new HttpException(403, 'Setup is already done');
         }
+
         $name = trim((string) $request->input('username', ''));
         $pass = (string) $request->input('password', '');
+        $dbName = trim((string) $request->input('db_name', (string) config('db_name', 'novel')));
+        $demo = (bool) $request->input('demo', false);
+
+        $view = function (string $error, int $status = 422) use ($name, $dbName, $demo) {
+            return new Response(View::core('setup', [
+                'error' => $error,
+                'db_name' => $dbName,
+                'demo' => $demo,
+                'username' => $name,
+            ]), $status);
+        };
+
         if ($pass !== (string) $request->input('password2', '')) {
-            return new Response(View::core('setup', ['error' => 'The two passwords differ']), 422);
+            return $view('The two passwords differ');
         }
+
+        $safeDb = \Novel\Core\AppDb::sanitizeName($dbName);
+        if ($safeDb === '') {
+            return $view('Database name must start with a letter or underscore and contain only letters, numbers, underscores');
+        }
+
         try {
-            Auth::createUser($name, $pass, 'designer');
+            $this->persistAppConfig(['db_name' => $safeDb]);
+            \Novel\Core\AppDb::setDbName($safeDb);
+            \Novel\Core\AppDb::ensure();
+            \Novel\Core\AppDb::ensureTable('users');
+            \Novel\Core\AppDb::ensureTable('pages');
+
+            $user = Auth::createUser($name, '', $pass, 'designer');
+            if ($demo) {
+                \Novel\Core\PageStore::seedDemo();
+            }
         } catch (HttpException $e) {
-            return new Response(View::core('setup', ['error' => $e->getMessage()]), 422);
+            return $view($e->getMessage());
+        } catch (\Throwable $e) {
+            return $view(config('debug') ? $e->getMessage() : 'Setup failed');
         }
-        Auth::login($name, 'designer');
+
+        Auth::login($user);
         return redirect('/admin');
+    }
+
+    private function persistAppConfig(array $values): void
+    {
+        $file = STORAGE . '/app.json';
+        $current = [];
+        if (is_file($file)) {
+            $decoded = json_decode((string) @file_get_contents($file), true);
+            if (is_array($decoded)) {
+                $current = $decoded;
+            }
+        }
+        $merged = array_merge($current, $values);
+        @mkdir(dirname($file), 0775, true);
+        $json = json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new HttpException(500, 'Could not save app configuration');
+        }
+        $tmp = $file . '.tmp';
+        if (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $file)) {
+            @unlink($tmp);
+            throw new HttpException(500, 'Could not save app configuration');
+        }
     }
 
     /** Only allow redirects to a path on this site. */

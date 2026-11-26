@@ -18,6 +18,7 @@
 /storage/*.sqlite-shm
 /storage/*.sqlite-wal
 /storage/*.json.migrated
+/storage/app.json
 /public/uploads/
 
 # Per-view companion assets (keep the directory tracked)

@@ -7,7 +7,15 @@ define('LANG_DIR', ROOT . '/lang');
 define('PUBLIC_DIR', ROOT . '/public');
 define('PAGE_SCRIPTS_DIR', ROOT . '/controllers/pages');
 
-$GLOBALS['config'] = require ROOT . '/config.php';
+$config = require ROOT . '/config.php';
+$appConfig = STORAGE . '/app.json';
+if (is_file($appConfig)) {
+    $local = json_decode((string) @file_get_contents($appConfig), true);
+    if (is_array($local)) {
+        $config = array_merge($config, $local);
+    }
+}
+$GLOBALS['config'] = $config;
 
 // Composer autoloader (PSR-4 + classmap + helper functions).
 require ROOT . '/vendor/autoload.php';

@@ -10,15 +10,12 @@ class PageStore
         return STORAGE . '/pages.json';
     }
 
-    private static function table(): Database
+    private static function table(bool $autoGenerate = true): Database
     {
         AppDb::ensureTable('pages');
         self::migrateLegacy();
-        $db = new Database(AppDb::path());
-        $db->autoGenerate = false;
-        $db->primaryKey = 'id';
-        $db->db(AppDb::dbName());
-        return $db->table('pages');
+        self::migrateSchema();
+        return AppDb::table('pages', $autoGenerate);
     }
 
     private static function migrateLegacy(): void
@@ -27,26 +24,127 @@ class PageStore
         if (!is_file($legacy)) {
             return;
         }
-        $db = new Database(AppDb::path());
-        $db->autoGenerate = false;
-        $db->primaryKey = 'id';
-        $db->db(AppDb::dbName());
-        $table = $db->table('pages');
+        $table = AppDb::table('pages', false);
         if (!$table->isEmpty()) {
+            @rename($legacy, $legacy . '.migrated');
             return;
         }
         $data = Store::readJson($legacy);
         $pages = $data['pages'] ?? $data;
         if (!is_array($pages) || !$pages) {
+            @rename($legacy, $legacy . '.migrated');
             return;
         }
         foreach ($pages as $page) {
-            if (!is_array($page) || empty($page['id'])) {
+            if (!is_array($page)) {
                 continue;
             }
-            $db->create($page);
+            $record = self::normalizeImportedPage($page);
+            if ($record === null) {
+                continue;
+            }
+            AppDb::table('pages', false)->create($record);
         }
         @rename($legacy, $legacy . '.migrated');
+    }
+
+    /** Migrate old non-UUID page ids to UUIDs. */
+    private static function migrateSchema(): void
+    {
+        $rows = self::rawRows();
+        if (!$rows) {
+            return;
+        }
+        $needs = false;
+        foreach ($rows as $row) {
+            $id = (string) ($row['id'] ?? '');
+            if ($id !== '' && !self::isModernId($id)) {
+                $needs = true;
+                break;
+            }
+        }
+        if (!$needs) {
+            return;
+        }
+
+        Store::backup(AppDb::file(), 'pages');
+        $pdo = \stm\jmm\Sqlite::connect(AppDb::file());
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('DELETE FROM "pages"');
+            $insert = $pdo->prepare('INSERT INTO "pages" (id, body) VALUES (:id, :body)');
+            foreach ($rows as $row) {
+                $body = self::decodeBody($row['body'] ?? '');
+                if (!is_array($body)) {
+                    continue;
+                }
+                $oldId = (string) ($row['id'] ?? ($body['id'] ?? ''));
+                $id = self::isModernId((string) ($body['id'] ?? '')) ? (string) $body['id'] : self::uuid();
+                $body['id'] = $id;
+                $insert->execute(['id' => $id, 'body' => json_encode($body, JSON_UNESCAPED_SLASHES)]);
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        AppDb::reset();
+    }
+
+    /** @return array<int,array{id:string,body:string}> */
+    private static function rawRows(): array
+    {
+        AppDb::ensureTable('pages');
+        $pdo = \stm\jmm\Sqlite::connect(AppDb::file());
+        $rows = $pdo->query('SELECT id, body FROM "pages"')->fetchAll(\PDO::FETCH_ASSOC);
+        return is_array($rows) ? $rows : [];
+    }
+
+    /** @return array<string,mixed>|null */
+    private static function decodeBody(string $body): ?array
+    {
+        $decoded = json_decode($body, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private static function isModernId(string $id): bool
+    {
+        return (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $id)
+            || (bool) preg_match('/^[0-9a-f]{13,32}$/i', $id);
+    }
+
+    private static function uuid(): string
+    {
+        $data = random_bytes(16);
+        $data[6] = chr((ord($data[6]) & 0x0f) | 0x40);
+        $data[8] = chr((ord($data[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+    }
+
+    /** @param array<string,mixed> $page @return array<string,mixed>|null */
+    private static function normalizeImportedPage(array $page): ?array
+    {
+        $page['slug'] = self::normalizeSlug((string) ($page['slug'] ?? ''));
+        if (($page['slug'] ?? '') === '' && !empty($page['id'])) {
+            $page['slug'] = self::normalizeSlug((string) $page['id']);
+        }
+        if (($page['slug'] ?? '') === '') {
+            return null;
+        }
+        $page['title'] = trim((string) ($page['title'] ?? ucfirst($page['slug'])));
+        $page['route'] = self::normalizeRoute((string) ($page['route'] ?? '/{lang}/' . $page['slug']));
+        $page['view'] = self::normalizeView((string) ($page['view'] ?? $page['slug']));
+        $page['handler'] = self::normalizeHandler((string) ($page['handler'] ?? $page['slug'] . '.php'));
+        $page['methods'] = array_values(array_filter(array_map(fn($m) => strtoupper(trim((string) $m)), is_array($page['methods'] ?? null) ? $page['methods'] : ['GET']), fn($m) => in_array($m, ['GET', 'POST'], true)));
+        if (!$page['methods']) {
+            $page['methods'] = ['GET'];
+        }
+        $page['enabled'] = (bool) ($page['enabled'] ?? true);
+        $now = gmdate('c');
+        $page['created_at'] = (string) ($page['created_at'] ?? $now);
+        $page['updated_at'] = (string) ($page['updated_at'] ?? $now);
+        $page['id'] = self::uuid();
+        return $page;
     }
 
     /** @return array<string,array> */
@@ -130,15 +228,19 @@ class PageStore
         $page = $v['page'];
 
         Store::backup(AppDb::file(), 'pages');
-        $db = self::table();
-        $exists = $db->where('id', $page['id'])->first() !== null;
-        if ($exists) {
-            self::table()->where('id', $page['id'])->update($page);
-        } else {
-            self::table()->create($page);
+        $isUpdate = $id !== null && isset($page['id']) && $page['id'] !== '';
+        if ($isUpdate) {
+            $pageId = (string) $page['id'];
+            self::table(true)->where('id', $pageId)->update($page);
+            $saved = self::find($pageId);
+            return ['ok' => true, 'page' => $saved ?? $page];
         }
 
-        return ['ok' => true, 'page' => $page];
+        $create = $page;
+        $create['id'] = self::uuid();
+        $created = self::table(false)->create($create);
+        $saved = self::toArray($created);
+        return ['ok' => true, 'page' => $saved];
     }
 
     /** @return array{ok:bool,error?:string} */
@@ -228,7 +330,6 @@ class PageStore
 
         $now = gmdate('c');
         $page = [
-            'id'         => $existing['id'] ?? self::id(),
             'slug'       => $slug,
             'title'      => $title,
             'route'      => $route,
@@ -239,6 +340,9 @@ class PageStore
             'created_at' => $existing['created_at'] ?? $now,
             'updated_at' => $now,
         ];
+        if ($existing) {
+            $page['id'] = $existing['id'];
+        }
 
         return ['ok' => true, 'page' => $page];
     }
@@ -351,8 +455,43 @@ class PageStore
         return false;
     }
 
-    private static function id(): string
+    /** Seed default demo pages (no pricing). Respects existing view/script files. */
+    public static function seedDemo(): void
     {
-        return 'page_' . bin2hex(random_bytes(8));
+        $demo = [
+            ['slug' => 'home',     'title' => 'Home',     'route' => '/{lang}',          'methods' => ['GET'],        'view' => 'home',     'handler' => 'home.php'],
+            ['slug' => 'about',    'title' => 'About',    'route' => '/{lang}/about',    'methods' => ['GET'],        'view' => 'about',    'handler' => 'about.php'],
+            ['slug' => 'contact',  'title' => 'Contact',  'route' => '/{lang}/contact',  'methods' => ['GET', 'POST'], 'view' => 'contact',  'handler' => 'contact.php'],
+            ['slug' => 'services', 'title' => 'Services', 'route' => '/{lang}/services', 'methods' => ['GET'],        'view' => 'services', 'handler' => 'services.php'],
+        ];
+
+        foreach ($demo as $page) {
+            $slug = self::normalizeSlug($page['slug']);
+            $exists = false;
+            foreach (self::all() as $existing) {
+                if (($existing['slug'] ?? '') === $slug) { $exists = true; break; }
+            }
+            if ($exists) {
+                continue;
+            }
+
+            $view = self::normalizeView($page['view']);
+            $handler = self::normalizeHandler($page['handler']);
+            $viewFile = VIEWS . '/' . $view . '.php';
+            $handlerFile = PAGE_SCRIPTS_DIR . '/' . $handler;
+            if (!is_file($viewFile) || !is_file($handlerFile)) {
+                continue; // respect existing project files; don't fabricate missing templates/scripts
+            }
+
+            self::save([
+                'slug' => $slug,
+                'title' => $page['title'],
+                'route' => $page['route'],
+                'methods' => $page['methods'],
+                'view' => $view,
+                'handler' => $handler,
+                'enabled' => true,
+            ]);
+        }
     }
 }

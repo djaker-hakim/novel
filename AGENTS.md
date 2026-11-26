@@ -205,7 +205,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - `:placeholder` tokens in keys must be present in values; `Lang::placeholders()` enforces this on save.
 
 ### Users
-- Stored in the JMM SQLite DB (`database/novel.sqlite`, `users` table) as records `{id: username, hash, role}`. Legacy `storage/users.json` is imported once if present.
+- Stored in the JMM SQLite DB (`database/novel.sqlite`, `users` table) as UUID-keyed records with body fields: `username`, `email`, `password` (hashed), `role`, `created_at`, `updated_at`. Legacy `storage/users.json` is imported once if present.
 - First account is created via `/admin/setup` and is a designer.
 - Passwords use `password_hash`; login uses a dummy hash for timing equalization.
 - 8 failed attempts per IP per 15 minutes are throttled via `storage/cache/login-<hash>.json`.
@@ -216,8 +216,8 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - `EditorPreferences::clean()` whitelists view names, widths (`full` or 320–2000px), booleans and code tabs.
 
 ### CMS pages (SQLite/JMM)
-- `PageStore` stores page metadata in `database/novel.sqlite` (JMM, `pages` table). Legacy `storage/pages.json` is imported once if present and then renamed to `.json.migrated`.
-- Each page record includes `id`, `slug`, `title`, `route`, `methods`, `view`, `handler`, `enabled`, `created_at`, `updated_at`.
+- `PageStore` stores page metadata in `database/novel.sqlite` (JMM, `pages` table) with UUID `id` values. Legacy `storage/pages.json` is imported once if present and then renamed to `.json.migrated`.
+- Each page record includes `id` (UUID), `slug`, `title`, `route`, `methods`, `view`, `handler`, `enabled`, `created_at`, `updated_at`.
 - `route` can be localized (`/{lang}/pricing`) or direct (`/pricing`); default is `/{lang}/<slug>`.
 - `view` is a view name under `views/` (default `<slug>`). `handler` is a script path under `controllers/pages/` (default `<slug>.php`).
 - Page saves/deletes back up the SQLite DB file via `Store::backup(AppDb::file(), 'pages'|'users')` before mutation. `delete_files=true` also unlinks the view/script files.

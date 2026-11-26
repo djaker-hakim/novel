@@ -1,6 +1,7 @@
 <?php
 return [
     'app_name'     => 'Novel',
+    'db_name'      => 'novel',       // SQLite database name in database/ (overridden by storage/app.json)
     'default_lang' => 'en',
     'langs'        => ['en', 'fr', 'ar'],
     'rtl'          => ['ar', 'he', 'fa', 'ur'],
