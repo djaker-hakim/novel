@@ -40,6 +40,11 @@
       <h2>Code editor</h2>
       <p>Edit the PHP templates, data-* fields, and versions of a view.</p>
     </a>
+    <a class="card" href="<?= e(url('admin/settings')) ?>">
+      <div class="card-icon">⚙️</div>
+      <h2>Settings</h2>
+      <p>Configure app name, languages, uploads, backups, and debug mode.</p>
+    </a>
     <?php endif ?>
   </div>
 </main>

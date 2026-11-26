@@ -1310,3 +1310,71 @@ window.mediaEditor = function (cfg) {
     },
   };
 };
+
+// ---------------------------------------------------------------- settings
+window.settingsEditor = function (cfg) {
+  const initial = cfg.settings || {};
+  const toList = (v) => Array.isArray(v) ? v.join(', ') : String(v || '');
+
+  return {
+    saving: false,
+    error: '',
+    form: {
+      app_name: String(initial.app_name || ''),
+      db_name: String(initial.db_name || ''),
+      session_name: String(initial.session_name || ''),
+      default_lang: String(initial.default_lang || 'en'),
+      langs: toList(initial.langs),
+      rtl: toList(initial.rtl),
+      debug: !!initial.debug,
+      backups: Number(initial.backups || 10),
+      per_page: Number(initial.per_page || 25),
+      upload_max_mb: Number(initial.upload_max_mb || 5),
+      upload_width: Number(initial.upload_width || 2000),
+    },
+
+    ...CMS_flash(),
+
+    init() {},
+
+    applySettings(settings) {
+      const s = settings || {};
+      this.form.app_name = String(s.app_name || '');
+      this.form.db_name = String(s.db_name || this.form.db_name || '');
+      this.form.session_name = String(s.session_name || this.form.session_name || '');
+      this.form.default_lang = String(s.default_lang || 'en');
+      this.form.langs = toList(s.langs);
+      this.form.rtl = toList(s.rtl);
+      this.form.debug = !!s.debug;
+      this.form.backups = Number(s.backups || 10);
+      this.form.per_page = Number(s.per_page || 25);
+      this.form.upload_max_mb = Number(s.upload_max_mb || 5);
+      this.form.upload_width = Number(s.upload_width || 2000);
+    },
+
+    async save() {
+      this.saving = true;
+      this.error = '';
+      const payload = {
+        app_name: this.form.app_name,
+        default_lang: this.form.default_lang,
+        langs: this.form.langs,
+        rtl: this.form.rtl,
+        debug: !!this.form.debug,
+        backups: Number(this.form.backups),
+        per_page: Number(this.form.per_page),
+        upload_max_mb: Number(this.form.upload_max_mb),
+        upload_width: Number(this.form.upload_width),
+      };
+      const r = await CMS_api('api/settings/save', payload);
+      this.saving = false;
+      if (!r.ok) {
+        this.error = r.error || 'Save failed.';
+        this.flash(this.error, 'danger');
+        return;
+      }
+      this.applySettings(r.settings || {});
+      this.flash('Settings saved', 'success');
+    },
+  };
+};

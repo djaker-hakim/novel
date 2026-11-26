@@ -54,6 +54,7 @@ $sideAttrs = static function (string $path) use ($navPath): string {
         <a href="<?= e(url('admin/media')) ?>" <?= $sideAttrs('/admin/media') ?>><span class="side-icon">🖼️</span><span class="side-label">Media</span></a>
         <a href="<?= e(url('admin/views')) ?>" <?= $sideAttrs('/admin/views') ?>><span class="side-icon">🎨</span><span class="side-label">Page editor</span></a>
         <a href="<?= e(url('admin/code')) ?>" <?= $sideAttrs('/admin/code') ?>><span class="side-icon">💻</span><span class="side-label">Code editor</span></a>
+        <a href="<?= e(url('admin/settings')) ?>" <?= $sideAttrs('/admin/settings') ?>><span class="side-icon">⚙️</span><span class="side-label">Settings</span></a>
       <?php endif ?>
       <a href="<?= e(url('en')) ?>" class="side-link" target="_blank" rel="noopener"><span class="side-icon">↗</span><span class="side-label">View site</span></a>
     </nav>

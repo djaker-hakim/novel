@@ -50,5 +50,8 @@ Dynamic public pages can be created without editing route/controller files by ha
 - Backend API: `GET/POST /admin/api/pages*` (`list`, `show?id=...`, `save`, `delete`). `save` accepts optional `view_code` and `handler_code`; `delete` accepts optional `delete_files`.
 - The Code editor can edit page views, page scripts, and per-view CSS/JS assets.
 
+## Settings
+`/admin/settings` (designer-only) edits runtime app configuration through the UI. Values are validated and saved to `storage/app.json`, which `core/bootstrap.php` merges over `config.php` defaults. Editable in v1: app name, languages/default/RTL, debug, backups, rows per page, upload max size, upload max width. Database name is shown read-only.
+
 ## Routes
 `core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`. CMS-created pages are registered from the SQLite database after static site routes.

@@ -42,6 +42,7 @@ core/
     PagesController.php   Pages admin screen + backend CRUD API.
     UsersController.php   Users admin screen + backend CRUD API.
     MediaController.php   Media library admin screen + upload/delete/list API.
+    SettingsController.php  App settings admin screen + save API.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
@@ -62,6 +63,7 @@ core/
   routes/routes.php     Novel/admin routes; includes routes/web.php.
   Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
   database/AppDb.php    JMM/SQLite wrapper for structured records (database/novel.sqlite).
+  AppConfig.php         Read/merge/write storage/app.json runtime config overrides.
   View/Validator.php    Canonical editable data-* field rules.
   View/ViewScanner.php  Parses templates without executing them; finds fields/keys/tags.
   View/Sanitizer.php    HTML whitelist, plain escaping, link scheme filtering.
@@ -190,6 +192,12 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/admin/api/media` | `MediaController::list` |
 | POST | `/admin/api/media/upload` | `MediaController::upload` |
 | POST | `/admin/api/media/delete` | `MediaController::delete` |
+
+### `/admin` group — `auth`, `role:designer` (settings)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/settings` | `SettingsController::index` |
+| POST | `/admin/api/settings/save` | `SettingsController::save` |
 
 ### Public site
 | Method | Path |
@@ -513,3 +521,4 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 | Debug translations | `core/I18n/Lang.php`, `LangEditorController.php`, `lang/<code>.json` |
 | Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
 | Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `database/novel.sqlite`, `controllers/pages/` |
+| Change app settings | `core/Controllers/SettingsController.php`, `core/views/settings_editor.php`, `public/assets/admin/src/90-settings.js`, `core/AppConfig.php`, `config.php`, `storage/app.json` |

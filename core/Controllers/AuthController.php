@@ -110,25 +110,7 @@ class AuthController
 
     private function persistAppConfig(array $values): void
     {
-        $file = STORAGE . '/app.json';
-        $current = [];
-        if (is_file($file)) {
-            $decoded = json_decode((string) @file_get_contents($file), true);
-            if (is_array($decoded)) {
-                $current = $decoded;
-            }
-        }
-        $merged = array_merge($current, $values);
-        @mkdir(dirname($file), 0775, true);
-        $json = json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            throw new HttpException(500, 'Could not save app configuration');
-        }
-        $tmp = $file . '.tmp';
-        if (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $file)) {
-            @unlink($tmp);
-            throw new HttpException(500, 'Could not save app configuration');
-        }
+        \Novel\Core\AppConfig::merge($values);
     }
 
     /** Only allow redirects to a path on this site. */
