@@ -5,6 +5,7 @@ use Novel\Controllers\CodeEditorController;
 use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
 use Novel\Controllers\PagesController;
+use Novel\Controllers\UsersController;
 use Novel\Controllers\ViewEditorController;
 use Novel\Core\Router;
 
@@ -65,6 +66,15 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/api/pages/show', [PagesController::class, 'show']);
     $r->post('/api/pages/save', [PagesController::class, 'save']);
     $r->post('/api/pages/delete', [PagesController::class, 'delete']);
+});
+
+// users CRUD: designers only
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/users', [UsersController::class, 'index']);
+    $r->get('/api/users', [UsersController::class, 'list']);
+    $r->get('/api/users/show', [UsersController::class, 'show']);
+    $r->post('/api/users/save', [UsersController::class, 'save']);
+    $r->post('/api/users/delete', [UsersController::class, 'delete']);
 });
 
 // ---------------------------------------------------------------- site

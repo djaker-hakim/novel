@@ -40,6 +40,7 @@ core/
     EditorPreferencesController.php  Saves whitelisted editor UI state into the session.
     LangEditorController.php  Translation JSON CRUD, sync, image upload.
     PagesController.php   Pages admin screen + backend CRUD API.
+    UsersController.php   Users admin screen + backend CRUD API.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
@@ -168,6 +169,15 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/admin/api/pages/show` | `PagesController::show` (`id` query) |
 | POST | `/admin/api/pages/save` | `PagesController::save` |
 | POST | `/admin/api/pages/delete` | `PagesController::delete` |
+
+### `/admin` group — `auth`, `role:designer` (users)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/users` | `UsersController::index` |
+| GET | `/admin/api/users` | `UsersController::list` |
+| GET | `/admin/api/users/show` | `UsersController::show` (`id` query) |
+| POST | `/admin/api/users/save` | `UsersController::save` |
+| POST | `/admin/api/users/delete` | `UsersController::delete` |
 
 ### Public site
 | Method | Path |

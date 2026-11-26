@@ -296,6 +296,91 @@ class Auth
         return self::normalizeUser($row);
     }
 
+    /** @return array{id:string,username:string,email:string,password:string,role:string,created_at:string,updated_at:string} */
+    public static function updateUser(string $id, string $username, string $email, string $password, string $role): array
+    {
+        $id = trim($id);
+        $existing = self::findById($id);
+        if (!$existing) {
+            throw new HttpException(404, 'User not found');
+        }
+
+        $username = trim($username);
+        $email = strtolower(trim($email));
+        $role = self::normalizeRole($role);
+
+        if (!preg_match('/^[A-Za-z0-9_.@-]{3,40}$/', $username)) {
+            throw new HttpException(422, 'Username: 3-40 letters, digits or _ . @ -');
+        }
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new HttpException(422, 'A valid email is required');
+        }
+        if ($password !== '' && strlen($password) < 8) {
+            throw new HttpException(422, 'Password must have at least 8 characters');
+        }
+        if (!in_array($role, self::ROLES, true)) {
+            throw new HttpException(422, 'Unknown role');
+        }
+
+        $byUsername = self::findByUsername($username);
+        if ($byUsername && $byUsername['id'] !== $id) {
+            throw new HttpException(422, 'That username already exists');
+        }
+        if ($email !== '') {
+            $byEmail = self::findByEmail($email);
+            if ($byEmail && $byEmail['id'] !== $id) {
+                throw new HttpException(422, 'That email already exists');
+            }
+        }
+
+        if ($existing['role'] === 'designer' && $role !== 'designer' && self::countByRole('designer') <= 1) {
+            throw new HttpException(422, 'At least one designer account is required');
+        }
+
+        $record = $existing;
+        $record['username'] = $username;
+        $record['email'] = $email;
+        $record['role'] = $role;
+        $record['updated_at'] = gmdate('c');
+        if ($password !== '') {
+            $record['password'] = password_hash($password, PASSWORD_DEFAULT);
+        }
+
+        Store::backup(AppDb::file(), 'users');
+        self::table(true)->where('id', $id)->update($record);
+        return self::normalizeUser($record);
+    }
+
+    public static function deleteUser(string $id, string $currentUserId = ''): void
+    {
+        $id = trim($id);
+        $existing = self::findById($id);
+        if (!$existing) {
+            throw new HttpException(404, 'User not found');
+        }
+        if ($currentUserId !== '' && $id === $currentUserId) {
+            throw new HttpException(422, 'You cannot delete your own account');
+        }
+        if ($existing['role'] === 'designer' && self::countByRole('designer') <= 1) {
+            throw new HttpException(422, 'At least one designer account is required');
+        }
+
+        Store::backup(AppDb::file(), 'users');
+        self::table()->delete($id);
+    }
+
+    public static function countByRole(string $role): int
+    {
+        $role = self::normalizeRole($role);
+        $count = 0;
+        foreach (self::users() as $user) {
+            if (($user['role'] ?? '') === $role) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
     public static function attempt(Request $request, string $identifier, string $password): bool
     {
         self::throttle($request, false);

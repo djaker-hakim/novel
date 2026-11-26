@@ -20,6 +20,11 @@
       <h2>Pages</h2>
       <p>Create and manage CMS pages, routes, and scripts.</p>
     </a>
+    <a class="card" href="<?= e(url('admin/users')) ?>">
+      <div class="card-icon">👥</div>
+      <h2>Users</h2>
+      <p>Manage admin accounts, roles, and passwords.</p>
+    </a>
     <a class="card" href="<?= e(url('admin/views')) ?>">
       <div class="card-icon">🎨</div>
       <h2>Page editor</h2>
