@@ -25,6 +25,11 @@
       <h2>Users</h2>
       <p>Manage admin accounts, roles, and passwords.</p>
     </a>
+    <a class="card" href="<?= e(url('admin/media')) ?>">
+      <div class="card-icon">🖼️</div>
+      <h2>Media</h2>
+      <p>Upload, browse, and manage images in the media library.</p>
+    </a>
     <a class="card" href="<?= e(url('admin/views')) ?>">
       <div class="card-icon">🎨</div>
       <h2>Page editor</h2>

@@ -77,7 +77,7 @@
         <div x-show="form.kind === 'image'" class="imgfield">
           <template x-if="form.kind === 'image' && form.value"><img class="thumb big" :src="CMS.base + '/' + form.value" alt=""></template>
           <input type="file" accept="image/*" @change="upload($event)">
-          <input x-model="form.value" placeholder="uploads/…">
+          <input x-model="form.value" placeholder="media/…">
         </div>
 
         <p class="err" x-show="err" x-text="err"></p>

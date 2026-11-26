@@ -6,7 +6,7 @@ Runs on shared hosting. Uses Composer for autoloading (no build step for assets)
 ## Install
 1. Run `composer install` (generates `vendor/`).
 2. Upload the folder. The site can live in the root or in `public/` (the root `.htaccess` forwards to `public/`).
-3. Make `lang/`, `storage/` and `public/uploads/` writable by PHP.
+3. Make `lang/`, `storage/`, `public/media/` and `public/uploads/` writable by PHP.
 4. Open `/admin/setup` and create the first account (it is a designer).
 5. Add users later through the **Users** admin page (`/admin/users`), or with `\Novel\Core\Auth::createUser($username, $email, $password, $role)` (users are stored in `database/novel.sqlite`).
 

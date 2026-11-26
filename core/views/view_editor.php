@@ -70,14 +70,14 @@
   <div class="modal field-modal" x-show="modalOpen"
        x-transition:enter="fm-enter" x-transition:enter-start="fm-enter-start" x-transition:enter-end="fm-enter-end"
        x-transition:leave="fm-leave" x-transition:leave-start="fm-leave-start" x-transition:leave-end="fm-leave-end"
-       @keydown.escape.window="modalOpen = false" @click.self="modalOpen = false">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fieldModalTitle">
+       @keydown.escape.window="onModalEscape()" @click.self="onModalEscape()">
+    <div class="dialog" :class="{ 'media-picker-dialog': mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image' }" role="dialog" aria-modal="true" aria-labelledby="fieldModalTitle">
       <header class="dialog-head">
         <span class="dialog-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
         </span>
         <div class="dialog-title">
-          <h2 id="fieldModalTitle">Edit field value</h2>
+          <h2 id="fieldModalTitle" x-text="mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image' ? 'Choose image' : 'Edit field value'"></h2>
           <p class="dialog-sub" x-text="modalFields[modalIndex] ? modalFields[modalIndex].key : ''"></p>
         </div>
         <button type="button" class="icon-btn" @click="modalOpen = false" aria-label="Close">×</button>
@@ -94,16 +94,63 @@
                 </div>
 
                 <div x-show="modalFields[modalIndex].kind === 'image'" class="imgfield">
-                  <div class="image-preview">
-                    <template x-if="modalValue"><img class="preview-img" :src="CMS.base + '/' + modalValue" alt=""></template>
-                    <template x-if="!modalValue"><span class="empty-image">No image selected yet</span></template>
+                  <div x-show="!mediaPickerOpen" class="image-form-view">
+                    <div class="image-preview">
+                      <template x-if="modalValue"><img class="preview-img" :src="CMS.base + '/' + modalValue" alt=""></template>
+                      <template x-if="!modalValue"><span class="empty-image">No image selected yet</span></template>
+                    </div>
+                    <div class="image-current-path" x-show="modalValue">
+                      <span class="image-current-label">Current image</span>
+                      <code x-text="modalValue"></code>
+                    </div>
+                    <div class="image-actions">
+                      <button type="button" class="primary" @click="openMediaPicker()">Browse library</button>
+                      <label class="btn-upload">
+                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp" style="display:none" @change="uploadModal($event)">
+                        <span>Upload image</span>
+                      </label>
+                    </div>
+                    <label class="image-path-field">Or paste a path
+                      <input type="text" x-model="modalValue" placeholder="media/…">
+                    </label>
                   </div>
-                  <label>Upload image
-                    <input type="file" accept="image/*" @change="uploadModal($event)">
-                  </label>
-                  <label>Or paste a path
-                    <input type="text" x-model="modalValue" placeholder="uploads/…">
-                  </label>
+
+                  <div x-show="mediaPickerOpen" class="image-picker-view">
+                    <div class="image-picker-bar">
+                      <input type="search" class="image-picker-search" placeholder="Search images by name…" x-model="mediaQuery">
+                      <label class="btn-upload" :class="{ 'is-busy': mediaUploading }">
+                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp" multiple style="display:none" @change="uploadMediaPicker($event)" :disabled="mediaUploading">
+                        <span x-text="mediaUploading ? 'Uploading…' : 'Upload'"></span>
+                      </label>
+                      <span class="image-picker-count" x-text="filteredMediaItems().length + ' image' + (filteredMediaItems().length === 1 ? '' : 's')"></span>
+                    </div>
+
+                    <p class="err" x-show="mediaError" x-text="mediaError"></p>
+                    <p class="hint" x-show="mediaLoading">Loading media library…</p>
+
+                    <div class="media-grid image-picker-grid" x-show="!mediaLoading && filteredMediaItems().length">
+                      <template x-for="item in filteredMediaItems()" :key="item.name">
+                        <button type="button" class="media-card image-picker-card" :class="{ 'is-active': modalValue === item.path }" @click="selectMedia(item)" :title="item.name">
+                          <div class="media-thumb">
+                            <img :src="item.url" :alt="item.name" loading="lazy">
+                          </div>
+                          <div class="media-meta">
+                            <strong x-text="item.name"></strong>
+                            <span x-text="formatMediaBytes(item.size)"></span>
+                          </div>
+                        </button>
+                      </template>
+                    </div>
+
+                    <div class="empty image-picker-empty" x-show="!mediaLoading && !filteredMediaItems().length">
+                      <template x-if="mediaQuery.trim()">
+                        <p>No images match your search.</p>
+                      </template>
+                      <template x-if="!mediaQuery.trim()">
+                        <p>No images in the library yet. Upload one to get started.</p>
+                      </template>
+                    </div>
+                  </div>
                 </div>
 
                 <div x-show="modalFields[modalIndex].kind === 'link'">
@@ -132,10 +179,10 @@
       </div>
 
       <footer class="dialog-foot">
-        <p class="err" x-show="modalErr" x-text="modalErr"></p>
+        <p class="err" x-show="modalErr && !(mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image')" x-text="modalErr"></p>
         <span class="spacer"></span>
-        <button type="button" class="ghost" @click="modalOpen = false">Cancel</button>
-        <button type="button" class="primary" @click="saveModal()" :disabled="modalSaving" x-text="modalSaving ? 'Saving…' : 'Save changes'"></button>
+        <button type="button" class="ghost" @click="mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image' ? closeMediaPicker() : modalOpen = false" x-text="mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image' ? 'Back' : 'Cancel'"></button>
+        <button type="button" class="primary" x-show="!(mediaPickerOpen && modalFields[modalIndex] && modalFields[modalIndex].kind === 'image')" @click="saveModal()" :disabled="modalSaving" x-text="modalSaving ? 'Saving…' : 'Save changes'"></button>
       </footer>
     </div>
   </div>

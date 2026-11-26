@@ -8,6 +8,9 @@ window.CMS_fieldModal = function () {
     modalOpen: false, modalFields: [], modalIndex: 0,
     modalValue: '', modalHref: '', modalErr: '', modalSaving: false,
 
+    mediaPickerOpen: false, mediaItems: [], mediaLoading: false, mediaError: '',
+    mediaQuery: '', mediaUploading: false, _mediaLoaded: false,
+
     openFieldModal(list) {
       if (!list || !list.length) return this.flash('No editable fields on this element', 'warning');
       this.modalFields = list.map((f) => ({
@@ -22,6 +25,9 @@ window.CMS_fieldModal = function () {
       }));
       this.modalIndex = 0;
       this.modalErr = '';
+      this.mediaPickerOpen = false;
+      this.mediaError = '';
+      this.mediaQuery = '';
       this.loadModalField();
       this.modalOpen = true;
     },
@@ -31,6 +37,9 @@ window.CMS_fieldModal = function () {
       if (!f) return;
       const saved = this.values && this.values[f.key];
       this.modalHref = '';
+      this.mediaPickerOpen = false;
+      this.mediaError = '';
+      this.mediaQuery = '';
       if (f.attr === 'data-btn') {
         this.modalValue = f.inner || f.key;
       } else if (f.attr === 'data-href') {
@@ -75,6 +84,97 @@ window.CMS_fieldModal = function () {
       if (this.afterFieldSave) await this.afterFieldSave();
     },
 
+    filteredMediaItems() {
+      const q = String(this.mediaQuery || '').trim().toLowerCase();
+      if (!q) return this.mediaItems;
+      return this.mediaItems.filter((it) => String(it.name || '').toLowerCase().includes(q));
+    },
+
+    async openMediaPicker() {
+      this.mediaPickerOpen = true;
+      this.mediaError = '';
+      this.mediaQuery = '';
+      await this.loadMediaLibrary();
+    },
+
+    closeMediaPicker() {
+      this.mediaPickerOpen = false;
+      this.mediaError = '';
+    },
+
+    async loadMediaLibrary(force = false) {
+      if (this.mediaLoading) return;
+      if (this._mediaLoaded && !force) return;
+      this.mediaLoading = true;
+      this.mediaError = '';
+      const r = await CMS_api('api/media');
+      this.mediaLoading = false;
+      if (!r.ok) {
+        this.mediaError = r.error || 'Could not load media library';
+        return;
+      }
+      this.mediaItems = Array.isArray(r.items) ? r.items : [];
+      this._mediaLoaded = true;
+    },
+
+    selectMedia(item) {
+      if (!item || !item.path) return;
+      this.modalValue = item.path;
+      this.modalErr = '';
+      this.closeMediaPicker();
+    },
+
+    onModalEscape() {
+      if (this.mediaPickerOpen) {
+        this.closeMediaPicker();
+        return;
+      }
+      this.modalOpen = false;
+    },
+
+    async uploadMediaPicker(ev) {
+      const input = ev.target;
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      this.mediaUploading = true;
+      this.mediaError = '';
+      const fd = new FormData();
+      files.forEach((f) => fd.append('files[]', f));
+      try {
+        const res = await fetch(`${CMS.base}/admin/api/media/upload`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
+          body: fd,
+        });
+        const r = await res.json().catch(() => ({}));
+        const items = Array.isArray(r.items) ? r.items : [];
+        if (items.length) {
+          items.forEach((item) => {
+            const idx = this.mediaItems.findIndex((x) => x.name === item.name);
+            if (idx >= 0) this.mediaItems.splice(idx, 1, item);
+            else this.mediaItems.unshift(item);
+          });
+          this.mediaItems.sort((a, b) => (Number(b.mtime) - Number(a.mtime)) || String(a.name).localeCompare(String(b.name)));
+          this._mediaLoaded = true;
+          this.selectMedia(items[0]);
+        }
+        if (!r.ok && !items.length) this.mediaError = r.error || 'Upload failed';
+        else if (!r.ok) this.mediaError = r.error || 'Some files could not be uploaded';
+      } catch (e) {
+        this.mediaError = 'Upload failed';
+      }
+      this.mediaUploading = false;
+      if (input) input.value = '';
+    },
+
+    formatMediaBytes(bytes) {
+      const n = Number(bytes || 0);
+      if (n < 1024) return n + ' B';
+      const kb = n / 1024;
+      if (kb < 1024) return kb.toFixed(kb >= 10 ? 0 : 1) + ' KB';
+      return (kb / 1024).toFixed(2) + ' MB';
+    },
+
     async uploadModal(ev) {
       const file = ev.target.files[0];
       if (!file) return;
@@ -88,6 +188,7 @@ window.CMS_fieldModal = function () {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
       this.modalValue = data.path;
+      this._mediaLoaded = false;
     },
   };
 };

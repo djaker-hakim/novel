@@ -21,6 +21,10 @@
 /storage/app.json
 /public/uploads/
 
+# Media uploads (keep the directory tracked)
+/public/media/*
+!/public/media/.gitkeep
+
 # Per-view companion assets (keep the directory tracked)
 /public/assets/views/*
 !/public/assets/views/.gitkeep

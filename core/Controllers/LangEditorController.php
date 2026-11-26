@@ -16,7 +16,7 @@ use Novel\Core\ViewScanner;/**
  */
 class LangEditorController
 {
-    private const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    // image uploads are handled by Novel\Core\Media
 
     public function index(Request $r): Response
     {
@@ -174,45 +174,8 @@ class LangEditorController
         if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             throw new HttpException(422, 'Upload failed');
         }
-        if ($f['size'] > config('upload_max')) {
-            throw new HttpException(422, 'The file is too big');
-        }
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
-        $ext = self::IMAGE_TYPES[$mime] ?? null;
-        if (!$ext) {
-            throw new HttpException(422, 'Only JPG, PNG, GIF or WebP images');
-        }
-
-        $rel = 'uploads/' . date('Y/m');
-        $dir = PUBLIC_DIR . '/' . $rel;
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-        $name = bin2hex(random_bytes(8)) . '.' . $ext;
-        $dest = "$dir/$name";
-        $info = @getimagesize($f['tmp_name']);
-        $maxW = (int) config('upload_width', 2000);
-
-        if (function_exists('imagecreatefromstring') && $info && $info[0] > $maxW) {
-            // scale down large photos so a 6 MB camera file doesn't reach the site
-            $src = imagecreatefromstring((string) file_get_contents($f['tmp_name']));
-            $w = $maxW;
-            $h = (int) round($info[1] * $w / $info[0]);
-            $dst = imagecreatetruecolor($w, $h);
-            imagealphablending($dst, false);
-            imagesavealpha($dst, true);
-            imagecopyresampled($dst, $src, 0, 0, 0, 0, $w, $h, $info[0], $info[1]);
-            match ($ext) {
-                'jpg' => imagejpeg($dst, $dest, 85),
-                'png' => imagepng($dst, $dest),
-                'gif' => imagegif($dst, $dest),
-                'webp' => imagewebp($dst, $dest, 85),
-            };
-        } elseif (!move_uploaded_file($f['tmp_name'], $dest)) {
-            throw new HttpException(500, 'Could not store the file (check the uploads folder)');
-        }
-        @chmod($dest, 0644);
-        return Response::json(['ok' => true, 'path' => "$rel/$name", 'url' => url("$rel/$name")]);
+        $item = \Novel\Core\Media::upload($f);
+        return Response::json(['ok' => true, 'path' => $item['path'], 'url' => $item['url']]);
     }
 
     /** Which key is used as text, rich text, image, link or plain input, taken from the data-* attributes in the views. */

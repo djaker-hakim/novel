@@ -6,6 +6,7 @@ use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
 use Novel\Controllers\PagesController;
 use Novel\Controllers\UsersController;
+use Novel\Controllers\MediaController;
 use Novel\Controllers\ViewEditorController;
 use Novel\Core\Router;
 
@@ -75,6 +76,14 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/api/users/show', [UsersController::class, 'show']);
     $r->post('/api/users/save', [UsersController::class, 'save']);
     $r->post('/api/users/delete', [UsersController::class, 'delete']);
+});
+
+// media gallery: designers only
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/media', [MediaController::class, 'index']);
+    $r->get('/api/media', [MediaController::class, 'list']);
+    $r->post('/api/media/upload', [MediaController::class, 'upload']);
+    $r->post('/api/media/delete', [MediaController::class, 'delete']);
 });
 
 // ---------------------------------------------------------------- site

@@ -41,6 +41,7 @@ core/
     LangEditorController.php  Translation JSON CRUD, sync, image upload.
     PagesController.php   Pages admin screen + backend CRUD API.
     UsersController.php   Users admin screen + backend CRUD API.
+    MediaController.php   Media library admin screen + upload/delete/list API.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
@@ -50,6 +51,8 @@ core/
   Pages/                CMS page metadata/store and route registration.
     PageStore.php         Page metadata validation, normalization, CRUD, request matching (SQLite via JMM).
     PageRoutes.php        Registers enabled CMS pages (localized or direct).
+  Media/                Media library (public/media) scan/upload/delete helpers.
+    Media.php           Flat image library: list, upload, resize, delete.
   javascript/           Build/helper scripts (admin JS bundle).
   Middleware/           Novel/CMS middleware.
     AuthMiddleware.php    Require signed-in admin user.
@@ -74,7 +77,8 @@ public/
   assets/admin/         admin.css, admin.js bundle, and src/ sources.
   assets/vendor/        Local Quill, Alpine; Monaco is loaded from CDN.
   assets/views/         Per-view CSS/JS companions (.gitkeep only in committed state).
-  uploads/              User uploads, year/month folders.
+  media/                Media library images (flat, no subfolders).
+  uploads/              Legacy uploads (kept for existing references).
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
 database/              novel.sqlite (JMM). Created on demand.
 storage/                cache/, backups/, sessions/. Legacy *.json.migrated files may remain after import.
@@ -178,6 +182,14 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/admin/api/users/show` | `UsersController::show` (`id` query) |
 | POST | `/admin/api/users/save` | `UsersController::save` |
 | POST | `/admin/api/users/delete` | `UsersController::delete` |
+
+### `/admin` group — `auth`, `role:designer` (media)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/media` | `MediaController::index` |
+| GET | `/admin/api/media` | `MediaController::list` |
+| POST | `/admin/api/media/upload` | `MediaController::upload` |
+| POST | `/admin/api/media/delete` | `MediaController::delete` |
 
 ### Public site
 | Method | Path |
