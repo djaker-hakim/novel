@@ -19,6 +19,8 @@
 /storage/*.sqlite-wal
 /storage/*.json.migrated
 /storage/app.json
+/storage/secrets.json
+/storage/agent/
 /public/uploads/
 
 # Media uploads (keep the directory tracked)

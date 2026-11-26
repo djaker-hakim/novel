@@ -119,6 +119,60 @@ window.CMS_previewPane = function () {
   };
 };
 
+// ---------------------------------------------------------------- ai mode
+window.aiMode = function (cfg) {
+  return {
+    messages: Array.isArray(cfg.messages) ? cfg.messages : [],
+    status: cfg.status || { enabled: false, configured: false, model: '', api_base: '', has_key: false },
+    input: '',
+    sending: false,
+    ...CMS_flash(),
+
+    init() {
+      this.scrollBottom();
+    },
+
+    scrollBottom() {
+      this.$nextTick(() => {
+        const el = this.$refs.messages;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+
+    async send() {
+      const message = String(this.input || '').trim();
+      if (!message || this.sending) return;
+      this.sending = true;
+      this.messages.push({ role: 'user', content: message, events: [] });
+      this.input = '';
+      this.scrollBottom();
+
+      const r = await CMS_api('api/ai/chat', { message });
+      this.sending = false;
+      if (!r.ok) {
+        this.flash(r.error || 'AI request failed.', 'danger');
+        this.scrollBottom();
+        return;
+      }
+      this.messages = Array.isArray(r.messages) ? r.messages : this.messages;
+      this.scrollBottom();
+    },
+
+    async resetChat() {
+      if (this.sending) return;
+      if (!confirm('Clear this AI Mode conversation?')) return;
+      const r = await CMS_api('api/ai/reset', {});
+      if (!r.ok) {
+        this.flash(r.error || 'Could not reset chat', 'danger');
+        return;
+      }
+      this.messages = [];
+      this.error = '';
+      this.flash('Conversation cleared', 'success');
+    },
+  };
+};
+
 
 // ---- shared value modal. Both editors can show it, but only the view editor does.
 // Requires: rules, values, lang, flash() and, optionally, afterFieldSave().
@@ -1331,6 +1385,13 @@ window.settingsEditor = function (cfg) {
       per_page: Number(initial.per_page || 25),
       upload_max_mb: Number(initial.upload_max_mb || 5),
       upload_width: Number(initial.upload_width || 2000),
+      agent_enabled: !!initial.agent_enabled,
+      agent_api_base: String(initial.agent_api_base || 'https://api.openai.com/v1'),
+      agent_model: String(initial.agent_model || ''),
+      agent_api_key: '',
+      agent_api_key_configured: !!initial.agent_api_key_configured,
+      agent_max_steps: Number(initial.agent_max_steps || 8),
+      agent_timeout: Number(initial.agent_timeout || 60),
     },
 
     ...CMS_flash(),
@@ -1350,6 +1411,13 @@ window.settingsEditor = function (cfg) {
       this.form.per_page = Number(s.per_page || 25);
       this.form.upload_max_mb = Number(s.upload_max_mb || 5);
       this.form.upload_width = Number(s.upload_width || 2000);
+      this.form.agent_enabled = !!s.agent_enabled;
+      this.form.agent_api_base = String(s.agent_api_base || 'https://api.openai.com/v1');
+      this.form.agent_model = String(s.agent_model || '');
+      this.form.agent_api_key = '';
+      this.form.agent_api_key_configured = !!s.agent_api_key_configured;
+      this.form.agent_max_steps = Number(s.agent_max_steps || 8);
+      this.form.agent_timeout = Number(s.agent_timeout || 60);
     },
 
     async save() {
@@ -1365,6 +1433,12 @@ window.settingsEditor = function (cfg) {
         per_page: Number(this.form.per_page),
         upload_max_mb: Number(this.form.upload_max_mb),
         upload_width: Number(this.form.upload_width),
+        agent_enabled: !!this.form.agent_enabled,
+        agent_api_base: this.form.agent_api_base,
+        agent_model: this.form.agent_model,
+        agent_api_key: this.form.agent_api_key,
+        agent_max_steps: Number(this.form.agent_max_steps),
+        agent_timeout: Number(this.form.agent_timeout),
       };
       const r = await CMS_api('api/settings/save', payload);
       this.saving = false;

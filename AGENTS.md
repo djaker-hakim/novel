@@ -43,6 +43,7 @@ core/
     UsersController.php   Users admin screen + backend CRUD API.
     MediaController.php   Media library admin screen + upload/delete/list API.
     SettingsController.php  App settings admin screen + save API.
+    AgentController.php   AI Mode chat/status/reset API and page.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
@@ -64,6 +65,7 @@ core/
   Storage/Store.php     Locked/atomic file writes, JSON mutate, backups.
   database/AppDb.php    JMM/SQLite wrapper for structured records (database/novel.sqlite).
   AppConfig.php         Read/merge/write storage/app.json runtime config overrides.
+  Agent/                AI Mode runtime: OpenAI-compatible client, tool registry, runner, conversation store, secrets.
   View/Validator.php    Canonical editable data-* field rules.
   View/ViewScanner.php  Parses templates without executing them; finds fields/keys/tags.
   View/Sanitizer.php    HTML whitelist, plain escaping, link scheme filtering.
@@ -83,7 +85,7 @@ public/
   uploads/              Legacy uploads (kept for existing references).
 lang/                   One flat JSON map per language: en.json, fr.json, ar.json.
 database/              novel.sqlite (JMM). Created on demand.
-storage/                cache/, backups/, sessions/. Legacy *.json.migrated files may remain after import.
+storage/                cache/, backups/, sessions/, agent/ conversations. Runtime config in app.json; secrets in secrets.json (gitignored). Legacy *.json.migrated files may remain after import.
 tests/                  PHPUnit tests including Pages backend coverage.
 routes/
   web.php               Site routes + CMS page registration hook.
@@ -198,6 +200,14 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 |---|---|---|
 | GET | `/admin/settings` | `SettingsController::index` |
 | POST | `/admin/api/settings/save` | `SettingsController::save` |
+
+### `/admin` group — `auth`, `role:designer` (AI Mode)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/ai` | `AgentController::index` |
+| GET | `/admin/api/ai/status` | `AgentController::status` |
+| POST | `/admin/api/ai/chat` | `AgentController::chat` |
+| POST | `/admin/api/ai/reset` | `AgentController::reset` |
 
 ### Public site
 | Method | Path |
@@ -522,3 +532,4 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 | Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
 | Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `database/novel.sqlite`, `controllers/pages/` |
 | Change app settings | `core/Controllers/SettingsController.php`, `core/views/settings_editor.php`, `public/assets/admin/src/90-settings.js`, `core/AppConfig.php`, `config.php`, `storage/app.json` |
+| Change AI Mode / agent tools | `core/Controllers/AgentController.php`, `core/Agent/*`, `core/views/ai_mode.php`, `public/assets/admin/src/100-ai-mode.js`, `storage/secrets.json` |

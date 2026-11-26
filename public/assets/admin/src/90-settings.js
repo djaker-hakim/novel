@@ -18,6 +18,13 @@ window.settingsEditor = function (cfg) {
       per_page: Number(initial.per_page || 25),
       upload_max_mb: Number(initial.upload_max_mb || 5),
       upload_width: Number(initial.upload_width || 2000),
+      agent_enabled: !!initial.agent_enabled,
+      agent_api_base: String(initial.agent_api_base || 'https://api.openai.com/v1'),
+      agent_model: String(initial.agent_model || ''),
+      agent_api_key: '',
+      agent_api_key_configured: !!initial.agent_api_key_configured,
+      agent_max_steps: Number(initial.agent_max_steps || 8),
+      agent_timeout: Number(initial.agent_timeout || 60),
     },
 
     ...CMS_flash(),
@@ -37,6 +44,13 @@ window.settingsEditor = function (cfg) {
       this.form.per_page = Number(s.per_page || 25);
       this.form.upload_max_mb = Number(s.upload_max_mb || 5);
       this.form.upload_width = Number(s.upload_width || 2000);
+      this.form.agent_enabled = !!s.agent_enabled;
+      this.form.agent_api_base = String(s.agent_api_base || 'https://api.openai.com/v1');
+      this.form.agent_model = String(s.agent_model || '');
+      this.form.agent_api_key = '';
+      this.form.agent_api_key_configured = !!s.agent_api_key_configured;
+      this.form.agent_max_steps = Number(s.agent_max_steps || 8);
+      this.form.agent_timeout = Number(s.agent_timeout || 60);
     },
 
     async save() {
@@ -52,6 +66,12 @@ window.settingsEditor = function (cfg) {
         per_page: Number(this.form.per_page),
         upload_max_mb: Number(this.form.upload_max_mb),
         upload_width: Number(this.form.upload_width),
+        agent_enabled: !!this.form.agent_enabled,
+        agent_api_base: this.form.agent_api_base,
+        agent_model: this.form.agent_model,
+        agent_api_key: this.form.agent_api_key,
+        agent_max_steps: Number(this.form.agent_max_steps),
+        agent_timeout: Number(this.form.agent_timeout),
       };
       const r = await CMS_api('api/settings/save', payload);
       this.saving = false;

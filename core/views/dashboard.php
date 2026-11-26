@@ -40,6 +40,11 @@
       <h2>Code editor</h2>
       <p>Edit the PHP templates, data-* fields, and versions of a view.</p>
     </a>
+    <a class="card" href="<?= e(url('admin/ai')) ?>">
+      <div class="card-icon">✨</div>
+      <h2>AI Mode</h2>
+      <p>Use an AI agent to create pages, edit views, scripts, assets, and translations.</p>
+    </a>
     <a class="card" href="<?= e(url('admin/settings')) ?>">
       <div class="card-icon">⚙️</div>
       <h2>Settings</h2>

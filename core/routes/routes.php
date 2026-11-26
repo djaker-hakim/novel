@@ -8,6 +8,7 @@ use Novel\Controllers\PagesController;
 use Novel\Controllers\UsersController;
 use Novel\Controllers\MediaController;
 use Novel\Controllers\SettingsController;
+use Novel\Controllers\AgentController;
 use Novel\Controllers\ViewEditorController;
 use Novel\Core\Router;
 
@@ -91,6 +92,14 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
 $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/settings', [SettingsController::class, 'index']);
     $r->post('/api/settings/save', [SettingsController::class, 'save']);
+});
+
+// ai mode: designers only
+$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    $r->get('/ai', [AgentController::class, 'index']);
+    $r->get('/api/ai/status', [AgentController::class, 'status']);
+    $r->post('/api/ai/chat', [AgentController::class, 'chat']);
+    $r->post('/api/ai/reset', [AgentController::class, 'reset']);
 });
 
 // ---------------------------------------------------------------- site

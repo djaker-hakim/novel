@@ -1,6 +1,7 @@
 <?php
 namespace Novel\Controllers;
 
+use Novel\Core\Agent\Secrets;
 use Novel\Core\AppConfig;
 use Novel\Core\Auth;
 use Novel\Core\HttpException;
@@ -21,6 +22,11 @@ class SettingsController
         'per_page',
         'upload_max',
         'upload_width',
+        'agent_enabled',
+        'agent_api_base',
+        'agent_model',
+        'agent_max_steps',
+        'agent_timeout',
     ];
 
     public function index(Request $r): Response
@@ -72,7 +78,41 @@ class SettingsController
 
         $settings['upload_width'] = $this->int($input, 'upload_width', (int) $current['upload_width'], 100, 10000, 'Upload max width');
 
-        // Only persist whitelisted keys. db_name/session_name are managed elsewhere.
+        $settings['agent_enabled'] = $this->bool($input, 'agent_enabled', (bool) $current['agent_enabled']);
+        $settings['agent_api_base'] = rtrim($this->str($input, 'agent_api_base', (string) $current['agent_api_base']), '/');
+        $settings['agent_model'] = $this->str($input, 'agent_model', (string) $current['agent_model']);
+        $settings['agent_max_steps'] = $this->int($input, 'agent_max_steps', (int) $current['agent_max_steps'], 1, 25, 'AI max steps');
+        $settings['agent_timeout'] = $this->int($input, 'agent_timeout', (int) $current['agent_timeout'], 5, 180, 'AI timeout');
+
+        if ($settings['agent_api_base'] === '') {
+            $settings['agent_api_base'] = 'https://api.openai.com/v1';
+        }
+        if (!$this->validApiBase($settings['agent_api_base'])) {
+            throw new HttpException(422, 'AI API base must be a valid http(s) URL (HTTPS required for remote hosts)');
+        }
+        if (mb_strlen($settings['agent_model']) > 200) {
+            throw new HttpException(422, 'AI model name is too long');
+        }
+
+        $apiKey = $this->str($input, 'agent_api_key', '');
+        $hasKey = trim((string) Secrets::get('agent_api_key', '')) !== '';
+        if ($settings['agent_enabled']) {
+            if ($settings['agent_model'] === '') {
+                throw new HttpException(422, 'AI model is required when AI Mode is enabled');
+            }
+            if ($apiKey === '' && !$hasKey) {
+                throw new HttpException(422, 'AI API key is required when AI Mode is enabled');
+            }
+        }
+
+        if ($apiKey !== '') {
+            if (mb_strlen($apiKey) > 4096) {
+                throw new HttpException(422, 'AI API key is too long');
+            }
+            Secrets::merge(['agent_api_key' => $apiKey]);
+        }
+
+        // Only persist whitelisted keys. db_name/session_name and secrets are managed elsewhere.
         $save = [];
         foreach (self::EDITABLE as $key) {
             $save[$key] = $settings[$key];
@@ -109,20 +149,30 @@ class SettingsController
         }
 
         $uploadMax = max(1, (int) config('upload_max', 5 * 1024 * 1024));
+        $apiBase = rtrim((string) config('agent_api_base', 'https://api.openai.com/v1'), '/');
+        if ($apiBase === '') {
+            $apiBase = 'https://api.openai.com/v1';
+        }
 
         return [
-            'app_name'      => (string) config('app_name', 'Novel'),
-            'db_name'       => (string) config('db_name', 'novel'),
-            'session_name'  => (string) config('session_name', 'novel'),
-            'default_lang'  => $default,
-            'langs'         => $langs,
-            'rtl'           => $rtl,
-            'debug'         => (bool) config('debug', false),
-            'backups'       => max(1, (int) config('backups', 10)),
-            'per_page'      => max(1, (int) config('per_page', 25)),
-            'upload_max'    => $uploadMax,
-            'upload_max_mb' => round($uploadMax / (1024 * 1024), 2),
-            'upload_width'  => max(1, (int) config('upload_width', 2000)),
+            'app_name'              => (string) config('app_name', 'Novel'),
+            'db_name'               => (string) config('db_name', 'novel'),
+            'session_name'          => (string) config('session_name', 'novel'),
+            'default_lang'          => $default,
+            'langs'                 => $langs,
+            'rtl'                   => $rtl,
+            'debug'                 => (bool) config('debug', false),
+            'backups'               => max(1, (int) config('backups', 10)),
+            'per_page'              => max(1, (int) config('per_page', 25)),
+            'upload_max'            => $uploadMax,
+            'upload_max_mb'         => round($uploadMax / (1024 * 1024), 2),
+            'upload_width'          => max(1, (int) config('upload_width', 2000)),
+            'agent_enabled'         => (bool) config('agent_enabled', false),
+            'agent_api_base'        => $apiBase,
+            'agent_model'           => (string) config('agent_model', ''),
+            'agent_max_steps'       => max(1, min(25, (int) config('agent_max_steps', 8))),
+            'agent_timeout'         => max(5, min(180, (int) config('agent_timeout', 60))),
+            'agent_api_key_configured' => trim((string) Secrets::get('agent_api_key', '')) !== '',
         ];
     }
 
@@ -226,6 +276,23 @@ class SettingsController
             }
         }
         return $out;
+    }
+
+    private function validApiBase(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts)) {
+            return false;
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = (string) ($parts['host'] ?? '');
+        if ($host === '' || !in_array($scheme, ['http', 'https'], true)) {
+            return false;
+        }
+        if ($scheme === 'http' && !in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+            return false;
+        }
+        return true;
     }
 
     /** @param mixed $value @return list<string> */
