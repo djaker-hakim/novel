@@ -220,12 +220,12 @@ window.CMS_fieldModal = function () {
         this.modalHref = f.href || '';
       } else if (f.kind === 'image') {
         this.modalValue = f.src || (saved !== undefined && saved !== '' ? saved : '');
-      } else if (f.kind === 'rich' || f.kind === 'text') {
+      } else if (f.kind === 'rich') {
         this.modalValue = f.html || f.inner || (saved !== undefined && saved !== '' ? saved : '');
       } else {
         this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
       }
-      if (f.kind === 'rich' || f.kind === 'text') this.$nextTick(() => this.mountModalQuill());
+      if (f.kind === 'rich') this.$nextTick(() => this.mountModalQuill());
     },
 
     mountModalQuill() {
@@ -242,8 +242,11 @@ window.CMS_fieldModal = function () {
     async saveModal() {
       const f = this.modalFields[this.modalIndex];
       if (!f) return;
-      const useQuill = f.kind === 'rich' || f.kind === 'text';
-      const value = useQuill && quill ? quill.root.innerHTML : this.modalValue;
+      const useQuill = f.kind === 'rich';
+      let value = useQuill && quill ? quill.root.innerHTML : this.modalValue;
+      if (f.kind === 'image' && value && !/^(?:[a-z]+:|\/\/|\/)/i.test(value)) {
+        value = '/' + value.replace(/^\/+/, '');
+      }
       this.modalSaving = true;
       this.modalErr = '';
       const payload = { name: this.name, cpos: f.cpos, value };
@@ -293,7 +296,8 @@ window.CMS_fieldModal = function () {
 
     selectMedia(item) {
       if (!item || !item.path) return;
-      this.modalValue = item.path;
+      const path = String(item.path).replace(/^\/+/, '');
+      this.modalValue = path ? '/' + path : '';
       this.modalErr = '';
       this.closeMediaPicker();
     },
@@ -364,7 +368,8 @@ window.CMS_fieldModal = function () {
       const items = Array.isArray(data.items) ? data.items : [];
       if (!res.ok && !items.length) { this.modalErr = data.error || 'Upload failed'; return; }
       if (items[0] && items[0].path) {
-        this.modalValue = items[0].path;
+        const path = String(items[0].path).replace(/^\/+/, '');
+        this.modalValue = path ? '/' + path : '';
         this._mediaLoaded = false;
       }
       if (!res.ok) this.modalErr = data.error || 'Upload failed';

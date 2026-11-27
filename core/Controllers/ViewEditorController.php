@@ -193,7 +193,7 @@ class ViewEditorController extends ViewSourceController
             'data-href' => self::rewriteLink($source, $cpos, $value, $href),
             'data-img' => self::rewriteImage($source, $cpos, $value),
             'data-title' => self::rewriteInner($source, $cpos, $field['tag'], Sanitizer::plain($value)),
-            'data-text' => self::rewriteInner($source, $cpos, $field['tag'], Sanitizer::html($value)),
+            'data-text' => self::rewriteInner($source, $cpos, $field['tag'], $value),
             default => throw new HttpException(422, 'Unsupported field type'),
         };
     }
@@ -218,6 +218,10 @@ class ViewEditorController extends ViewSourceController
     /** Replace src attribute value on an img field at UTF-16 offset $cpos. */
     private static function rewriteImage(string $source, string $cpos, string $src): string
     {
+        $src = trim($src);
+        if ($src !== '' && !preg_match('#^(?:[a-z][a-z0-9+.\-]*:|//|/)#i', $src)) {
+            $src = '/' . ltrim($src, '/');
+        }
         foreach (ViewScanner::tags($source) as $t) {
             if ((string) $t['cpos'] !== $cpos) {
                 continue;

@@ -96,7 +96,7 @@
                 <div x-show="modalFields[modalIndex].kind === 'image'" class="imgfield">
                   <div x-show="!mediaPickerOpen" class="image-form-view">
                     <div class="image-preview">
-                      <template x-if="modalValue"><img class="preview-img" :src="CMS.base + '/' + modalValue" alt=""></template>
+                      <template x-if="modalValue"><img class="preview-img" :src="CMS.base + (modalValue.charAt(0) === '/' ? '' : '/') + modalValue" alt=""></template>
                       <template x-if="!modalValue"><span class="empty-image">No image selected yet</span></template>
                     </div>
                     <div class="image-current-path" x-show="modalValue">
@@ -168,7 +168,13 @@
                   </label>
                 </div>
 
-                <div x-show="modalFields[modalIndex].kind === 'text' || modalFields[modalIndex].kind === 'rich'">
+                <div x-show="modalFields[modalIndex].kind === 'text'">
+                  <label>Value
+                    <input type="text" x-model="modalValue" placeholder="Title text">
+                  </label>
+                </div>
+
+                <div x-show="modalFields[modalIndex].kind === 'rich'">
                   <label>Value</label>
                   <div x-ref="modalQuill" class="quill"></div>
                 </div>

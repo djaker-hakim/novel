@@ -284,8 +284,8 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 ### Editable fields — single source of truth: `Validator::rules()`
 | Attribute | Tag allowed | Kind | Widget |
 |---|---|---|---|
-| `data-title` | `h1`–`h6` | `text` | Quill in the view editor modal |
-| `data-text` | `div`, `p` | `rich` | Quill only |
+| `data-title` | `h1`–`h6` | `text` | Plain text input (no Quill) |
+| `data-text` | `div`, `p` | `rich` | Quill in the view editor modal |
 | `data-img` | `img` | `image` | upload or path |
 | `data-href` | `a` | `link` | Link text + URL inputs (hardcoded) |
 | `data-btn` | `button` | `input` | Plain text input (no Quill) |
@@ -335,7 +335,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - `data-btn` always starts from the button's inner text and saves it back into the template; other fields fall back to their key.
   - `data-href` starts from the link's inner text and current href and saves both back into the template; other fields fall back to their key.
   - Preview is read-only: the iframe uses `sandbox="allow-same-origin"` (no scripts/forms), and a capture-phase click handler blocks navigation. Clicking a highlighted field opens the modern `.field-modal`; any other click raises an **info** toast "This element is not editable".
-  - `text` and `rich` fields use Quill; `image`, `link` (two inputs) and `input` fields use plain inputs.
+  - `rich` fields use Quill; `text`, `input`, `link` (two inputs) and `image` fields use plain inputs/controls.
   - No Prev / `1 / 1` / Next pagination in the modal.
   - The shared `.editor-bar` toolbar groups the page picker, preview size/RTL controls and actions. The 375 / 768 / Full media buttons, RTL and Panel all show an `.active` state (and `aria-pressed`); a custom width from dragging shows a `px` badge.
   - `Panel` toggles the right sidebar (`sideOpen`, restored from session prefs, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
