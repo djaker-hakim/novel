@@ -48,13 +48,19 @@ $sideAttrs = static function (string $path) use ($navPath): string {
     <nav class="side-nav">
       <a href="<?= e(url('admin')) ?>" <?= $sideAttrs('/admin') ?>><span class="side-icon">🏠</span><span class="side-label">Dashboard</span></a>
       <a href="<?= e(url('admin/lang')) ?>" <?= $sideAttrs('/admin/lang') ?>><span class="side-icon">🌐</span><span class="side-label">Translations</span></a>
-      <?php if (\Novel\Core\Auth::hasRole(['designer'])): ?>
+      <?php if (\Novel\Core\Auth::hasRole(['admin', 'designer'])): ?>
         <a href="<?= e(url('admin/pages')) ?>" <?= $sideAttrs('/admin/pages') ?>><span class="side-icon">📄</span><span class="side-label">Pages</span></a>
+      <?php endif ?>
+      <?php if (\Novel\Core\Auth::hasRole(['admin'])): ?>
         <a href="<?= e(url('admin/users')) ?>" <?= $sideAttrs('/admin/users') ?>><span class="side-icon">👥</span><span class="side-label">Users</span></a>
-        <a href="<?= e(url('admin/media')) ?>" <?= $sideAttrs('/admin/media') ?>><span class="side-icon">🖼️</span><span class="side-label">Media</span></a>
-        <a href="<?= e(url('admin/views')) ?>" <?= $sideAttrs('/admin/views') ?>><span class="side-icon">🎨</span><span class="side-label">Page editor</span></a>
+      <?php endif ?>
+      <a href="<?= e(url('admin/media')) ?>" <?= $sideAttrs('/admin/media') ?>><span class="side-icon">🖼️</span><span class="side-label">Media</span></a>
+      <a href="<?= e(url('admin/views')) ?>" <?= $sideAttrs('/admin/views') ?>><span class="side-icon">🎨</span><span class="side-label">Page editor</span></a>
+      <?php if (\Novel\Core\Auth::hasRole(['admin', 'designer'])): ?>
         <a href="<?= e(url('admin/code')) ?>" <?= $sideAttrs('/admin/code') ?>><span class="side-icon">💻</span><span class="side-label">Code editor</span></a>
         <a href="<?= e(url('admin/ai')) ?>" <?= $sideAttrs('/admin/ai') ?>><span class="side-icon">✨</span><span class="side-label">AI Mode</span></a>
+      <?php endif ?>
+      <?php if (\Novel\Core\Auth::hasRole(['admin'])): ?>
         <a href="<?= e(url('admin/settings')) ?>" <?= $sideAttrs('/admin/settings') ?>><span class="side-icon">⚙️</span><span class="side-label">Settings</span></a>
       <?php endif ?>
       <a href="<?= e(url('en')) ?>" class="side-link" target="_blank" rel="noopener"><span class="side-icon">↗</span><span class="side-label">View site</span></a>

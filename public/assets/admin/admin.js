@@ -1354,6 +1354,11 @@ window.mediaEditor = function (cfg) {
     deleteErr: '',
     deleteNames: [],
 
+    renameOpen: false,
+    renaming: false,
+    renameErr: '',
+    renameValue: '',
+
     ...CMS_flash(),
 
     init() {
@@ -1459,6 +1464,52 @@ window.mediaEditor = function (cfg) {
       this.deleteOpen = false;
       if (r.ok) this.flash(deleted.length + ' image' + (deleted.length === 1 ? '' : 's') + ' deleted', 'success');
       else this.flash(r.error || 'Some files could not be deleted', 'warning');
+    },
+
+    openRename() {
+      if (!this.active) return;
+      this.renameValue = this.active.name || '';
+      this.renameErr = '';
+      this.renameOpen = true;
+      this.$nextTick(() => {
+        const input = this.$refs.renameInput;
+        if (!input) return;
+        input.focus();
+        const dot = this.renameValue.lastIndexOf('.');
+        input.setSelectionRange(0, dot > 0 ? dot : this.renameValue.length);
+      });
+    },
+
+    closeRename() {
+      if (this.renaming) return;
+      this.renameOpen = false;
+      this.renameErr = '';
+    },
+
+    async doRename() {
+      if (!this.active) return;
+      const newName = this.renameValue.trim();
+      if (!newName) {
+        this.renameErr = 'A new file name is required.';
+        return;
+      }
+      this.renaming = true;
+      this.renameErr = '';
+      const oldName = this.active.name;
+      const r = await CMS_api('api/media/rename', { name: oldName, new_name: newName });
+      this.renaming = false;
+      if (!r.ok) {
+        this.renameErr = r.error || 'Rename failed.';
+        return;
+      }
+      const item = r.item;
+      const idx = this.all.findIndex((it) => it.name === oldName);
+      if (idx >= 0) this.all.splice(idx, 1, item);
+      else this.all.unshift(item);
+      this.selected = this.selected.map((n) => n === oldName ? item.name : n);
+      this.active = item;
+      this.renameOpen = false;
+      this.flash('Image renamed', 'success');
     },
 
     absoluteUrl(path) {

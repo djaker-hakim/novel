@@ -94,7 +94,7 @@ class AuthController
             \Novel\Core\AppDb::ensureTable('users');
             \Novel\Core\AppDb::ensureTable('pages');
 
-            $user = Auth::createUser($name, '', $pass, 'designer');
+            $user = Auth::createUser($name, '', $pass, 'admin');
             if ($demo) {
                 \Novel\Core\PageStore::seedDemo();
             }

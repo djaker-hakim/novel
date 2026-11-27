@@ -22,8 +22,8 @@ $router->get('/admin/setup', [AuthController::class, 'setupForm']);
 $router->post('/admin/setup', [AuthController::class, 'setup']);
 $router->post('/admin/logout', [AuthController::class, 'logout'], ['auth']);
 
-// content editor: designers and editors
-$router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) {
+// content/editor: all admin roles
+$router->group('/admin', ['auth', 'role:admin|designer|editor'], function (Router $r) {
     $r->get('', [AdminController::class, 'index']);
     $r->get('/lang', [LangEditorController::class, 'index']);
     $r->get('/lang/{lang}', [LangEditorController::class, 'show']);
@@ -38,15 +38,27 @@ $router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) 
 
     $r->get('/profile', [ProfileController::class, 'index']);
     $r->post('/api/profile/save', [ProfileController::class, 'save']);
-});
 
-// shared editor preferences: designers only (session-backed UI state)
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+    // shared editor preferences (session-backed UI state)
     $r->post('/api/prefs', [EditorPreferencesController::class, 'save']);
+
+    // view/page editor: field values; button labels and links are written into the template
+    $r->get('/views', [ViewEditorController::class, 'index']);
+    $r->get('/api/views/show', [ViewEditorController::class, 'show']);
+    $r->post('/api/views/field', [ViewEditorController::class, 'saveField']);
+    $r->post('/api/views/button', [ViewEditorController::class, 'saveButton']);
+    $r->post('/api/views/link', [ViewEditorController::class, 'saveLink']);
+
+    // media gallery
+    $r->get('/media', [MediaController::class, 'index']);
+    $r->get('/api/media', [MediaController::class, 'list']);
+    $r->post('/api/media/upload', [MediaController::class, 'upload']);
+    $r->post('/api/media/delete', [MediaController::class, 'delete']);
+    $r->post('/api/media/rename', [MediaController::class, 'rename']);
 });
 
-// code editor: designers only (raw PHP source + backups)
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+// code editor: admins and designers only (raw PHP source + backups)
+$router->group('/admin', ['auth', 'role:admin|designer'], function (Router $r) {
     $r->get('/code', [CodeEditorController::class, 'index']);
     $r->get('/api/code', [CodeEditorController::class, 'files']);
     $r->get('/api/code/read', [CodeEditorController::class, 'read']);
@@ -60,17 +72,8 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/code/preview', [CodeEditorController::class, 'preview']);
 });
 
-// view editor: designers only (field values; button labels and links are written into the template)
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
-    $r->get('/views', [ViewEditorController::class, 'index']);
-    $r->get('/api/views/show', [ViewEditorController::class, 'show']);
-    $r->post('/api/views/field', [ViewEditorController::class, 'saveField']);
-    $r->post('/api/views/button', [ViewEditorController::class, 'saveButton']);
-    $r->post('/api/views/link', [ViewEditorController::class, 'saveLink']);
-});
-
-// pages CRUD: designers only (backend API, no frontend)
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+// pages CRUD: admins and designers only
+$router->group('/admin', ['auth', 'role:admin|designer'], function (Router $r) {
     $r->get('/pages', [PagesController::class, 'index']);
     $r->get('/api/pages', [PagesController::class, 'list']);
     $r->get('/api/pages/show', [PagesController::class, 'show']);
@@ -78,8 +81,16 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->post('/api/pages/delete', [PagesController::class, 'delete']);
 });
 
-// users CRUD: designers only
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+// ai mode: admins and designers only
+$router->group('/admin', ['auth', 'role:admin|designer'], function (Router $r) {
+    $r->get('/ai', [AgentController::class, 'index']);
+    $r->get('/api/ai/status', [AgentController::class, 'status']);
+    $r->post('/api/ai/chat', [AgentController::class, 'chat']);
+    $r->post('/api/ai/reset', [AgentController::class, 'reset']);
+});
+
+// users CRUD: admins only
+$router->group('/admin', ['auth', 'role:admin'], function (Router $r) {
     $r->get('/users', [UsersController::class, 'index']);
     $r->get('/api/users', [UsersController::class, 'list']);
     $r->get('/api/users/show', [UsersController::class, 'show']);
@@ -87,26 +98,10 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->post('/api/users/delete', [UsersController::class, 'delete']);
 });
 
-// media gallery: designers only
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
-    $r->get('/media', [MediaController::class, 'index']);
-    $r->get('/api/media', [MediaController::class, 'list']);
-    $r->post('/api/media/upload', [MediaController::class, 'upload']);
-    $r->post('/api/media/delete', [MediaController::class, 'delete']);
-});
-
-// settings: designers only
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
+// settings: admins only
+$router->group('/admin', ['auth', 'role:admin'], function (Router $r) {
     $r->get('/settings', [SettingsController::class, 'index']);
     $r->post('/api/settings/save', [SettingsController::class, 'save']);
-});
-
-// ai mode: designers only
-$router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
-    $r->get('/ai', [AgentController::class, 'index']);
-    $r->get('/api/ai/status', [AgentController::class, 'status']);
-    $r->post('/api/ai/chat', [AgentController::class, 'chat']);
-    $r->post('/api/ai/reset', [AgentController::class, 'reset']);
 });
 
 // ---------------------------------------------------------------- site

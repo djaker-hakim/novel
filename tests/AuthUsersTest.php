@@ -43,9 +43,9 @@ class AuthUsersTest extends TestCase
         $this->assertNull(Auth::findById($editor['id']));
     }
 
-    public function testCannotDeleteSelfOrLastDesigner(): void
+    public function testCannotDeleteSelfOrLastAdmin(): void
     {
-        $admin = Auth::createUser('admin', '', 'password123', 'designer');
+        $admin = Auth::createUser('admin', '', 'password123', 'admin');
 
         try {
             Auth::deleteUser($admin['id'], $admin['id']);
@@ -56,14 +56,14 @@ class AuthUsersTest extends TestCase
 
         try {
             Auth::deleteUser($admin['id'], 'someone-else');
-            $this->fail('Expected last designer delete to fail');
+            $this->fail('Expected last admin delete to fail');
         } catch (HttpException $e) {
             $this->assertSame(422, $e->status);
         }
 
         try {
             Auth::updateUser($admin['id'], 'admin', '', '', 'editor');
-            $this->fail('Expected demoting last designer to fail');
+            $this->fail('Expected demoting last admin to fail');
         } catch (HttpException $e) {
             $this->assertSame(422, $e->status);
         }
@@ -84,5 +84,33 @@ class AuthUsersTest extends TestCase
         } catch (HttpException $e) {
             $this->assertSame(422, $e->status);
         }
+    }
+
+    public function testAdminRoleAndHasRoleMatrix(): void
+    {
+        $admin = Auth::createUser('admin', '', 'password123', 'admin');
+        $this->assertSame('admin', $admin['role']);
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
+
+        $_SESSION['user'] = ['id' => $admin['id'], 'username' => 'admin', 'name' => 'admin', 'email' => '', 'role' => 'admin'];
+        $this->assertTrue(Auth::hasRole(['admin']));
+        $this->assertTrue(Auth::hasRole(['designer']));
+        $this->assertTrue(Auth::hasRole(['editor']));
+        $this->assertTrue(Auth::hasRole(['admin', 'designer']));
+
+        $_SESSION['user']['role'] = 'designer';
+        $this->assertFalse(Auth::hasRole(['admin']));
+        $this->assertTrue(Auth::hasRole(['designer']));
+        $this->assertTrue(Auth::hasRole(['admin', 'designer']));
+        $this->assertFalse(Auth::hasRole(['editor']));
+
+        $_SESSION['user']['role'] = 'editor';
+        $this->assertFalse(Auth::hasRole(['admin']));
+        $this->assertFalse(Auth::hasRole(['designer']));
+        $this->assertTrue(Auth::hasRole(['editor']));
+        $this->assertTrue(Auth::hasRole(['admin', 'designer', 'editor']));
     }
 }

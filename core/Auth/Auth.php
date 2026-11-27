@@ -7,7 +7,7 @@ namespace Novel\Core;
  */
 class Auth
 {
-    public const ROLES = ['designer', 'editor'];
+    public const ROLES = ['admin', 'designer', 'editor'];
 
     private static function legacyFile(): string
     {
@@ -333,8 +333,8 @@ class Auth
             }
         }
 
-        if ($existing['role'] === 'designer' && $role !== 'designer' && self::countByRole('designer') <= 1) {
-            throw new HttpException(422, 'At least one designer account is required');
+        if ($existing['role'] === 'admin' && $role !== 'admin' && self::countByRole('admin') <= 1) {
+            throw new HttpException(422, 'At least one admin account is required');
         }
 
         $record = $existing;
@@ -361,8 +361,8 @@ class Auth
         if ($currentUserId !== '' && $id === $currentUserId) {
             throw new HttpException(422, 'You cannot delete your own account');
         }
-        if ($existing['role'] === 'designer' && self::countByRole('designer') <= 1) {
-            throw new HttpException(422, 'At least one designer account is required');
+        if ($existing['role'] === 'admin' && self::countByRole('admin') <= 1) {
+            throw new HttpException(422, 'At least one admin account is required');
         }
 
         Store::backup(AppDb::file(), 'users');
@@ -445,11 +445,12 @@ class Auth
         return self::user() !== null;
     }
 
-    /** Designers pass every role check. */
+    /** Admins pass every role check. */
     public static function hasRole(array $roles): bool
     {
         $user = self::user();
-        return $user && (($user['role'] ?? '') === 'designer' || in_array($user['role'] ?? '', $roles, true));
+        $role = (string) ($user['role'] ?? '');
+        return $user && ($role === 'admin' || in_array($role, $roles, true));
     }
 
     // 8 failed attempts per 15 minutes per IP

@@ -7,15 +7,16 @@ Runs on shared hosting. Uses Composer for autoloading (no build step for assets)
 1. Run `composer install` (generates `vendor/`).
 2. Upload the folder. The site can live in the root or in `public/` (the root `.htaccess` forwards to `public/`).
 3. Make `lang/`, `storage/`, `public/media/` and `public/uploads/` writable by PHP.
-4. Open `/admin/setup` and create the first account (it is a designer).
+4. Open `/admin/setup` and create the first account (it is an admin).
 5. Add users later through the **Users** admin page (`/admin/users`), or with `\Novel\Core\Auth::createUser($username, $email, $password, $role)` (users are stored in `database/novel.sqlite`).
 
 For local development: `php serve.php` then open http://127.0.0.1:8080.
 Run the tests with `vendor/bin/phpunit`.
 
 ## Roles
-- **designer**: translations, the view editor (field values) and the code editor (templates and PHP).
-- **editor**: translations only.
+- **admin**: full access, including users and settings.
+- **designer**: everything except users and settings.
+- **editor**: translations, dashboard, media, page editor, and view site.
 
 Notifications appear as bottom-right toasts, coloured by type: success, error (danger), warning and info.
 
@@ -46,15 +47,15 @@ Dynamic public pages can be created without editing route/controller files by ha
 
 - Routes can be localized (`/{lang}/pricing`) or direct (`/pricing`). Default create route is `/{lang}/<slug>`.
 - Scripts return view data as an `array`, return a `Response`, or return a `Closure(Request $request, array $page): array|Response`.
-- Admin UI: `/admin/pages` (designer-only) provides a CRUD table with search, filters, pagination, and a create/edit modal. The modal edits page details and advanced route/view/script/method fields (script path only).
+- Admin UI: `/admin/pages` (admin and designer) provides a CRUD table with search, filters, pagination, and a create/edit modal. The modal edits page details and advanced route/view/script/method fields (script path only).
 - Backend API: `GET/POST /admin/api/pages*` (`list`, `show?id=...`, `save`, `delete`). `save` accepts optional `view_code` and `handler_code`; `delete` accepts optional `delete_files`.
 - The Code editor can edit page views, page scripts, and per-view CSS/JS assets.
 
 ## Settings
-`/admin/settings` (designer-only) edits runtime app configuration through the UI. Values are validated and saved to `storage/app.json`, which `core/bootstrap.php` merges over `config.php` defaults. Editable in v1: app name, languages/default/RTL, debug, backups, rows per page, upload max size, upload max width. Database name is shown read-only.
+`/admin/settings` (admin-only) edits runtime app configuration through the UI. Values are validated and saved to `storage/app.json`, which `core/bootstrap.php` merges over `config.php` defaults. Editable in v1: app name, languages/default/RTL, debug, backups, rows per page, upload max size, upload max width. Database name is shown read-only.
 
 ## AI Mode
-`/admin/ai` (designer-only) provides an AI agent that can create and manage site content through Novel tools only. Configure an OpenAI-compatible API base, model, and key in Settings; the API key is stored in `storage/secrets.json` and never returned to the browser. Allowed tools: list site, read/write views, create/update pages, read/write page PHP scripts, read/write per-view CSS/JS assets, list media, set translations, sync translations. The agent cannot run shell commands, access secrets/users/settings, or write arbitrary files.
+`/admin/ai` (admin and designer) provides an AI agent that can create and manage site content through Novel tools only. Configure an OpenAI-compatible API base, model, and key in Settings; the API key is stored in `storage/secrets.json` and never returned to the browser. Allowed tools: list site, read/write views, create/update pages, read/write page PHP scripts, read/write per-view CSS/JS assets, list media, set translations, sync translations. The agent cannot run shell commands, access secrets/users/settings, or write arbitrary files.
 
 ## Routes
 `core/routes/routes.php` for Novel/admin routes, `routes/web.php` for site routes. Clean URLs, `{lang}` limited to the languages in `config.php`. CMS-created pages are registered from the SQLite database after static site routes.

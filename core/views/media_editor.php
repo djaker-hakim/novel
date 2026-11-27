@@ -64,7 +64,7 @@
           </dl>
           <div class="row" style="margin-top:1rem">
             <button type="button" @click="copyUrl(absoluteUrl(active.url))">Copy URL</button>
-            <button type="button" @click="copyUrl(active.path)">Copy path</button>
+            <button type="button" @click="openRename()">Rename</button>
             <button type="button" class="danger" @click="confirmDelete([active.name])">Delete</button>
           </div>
         </div>
@@ -80,6 +80,24 @@
       </div>
       <div class="media-preview-body" x-if="active">
         <img :src="active.url" :alt="active.name">
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" x-show="renameOpen" @keydown.escape.window="closeRename()" @click.self="closeRename()">
+    <div class="box pages-modal pages-modal-sm">
+      <div class="modal-head">
+        <h2>Rename image</h2>
+        <button type="button" class="icon-btn" @click="closeRename()" aria-label="Close">×</button>
+      </div>
+      <label>New file name
+        <input type="text" x-model="renameValue" x-ref="renameInput" @keydown.enter.prevent="doRename()" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">The file extension is kept automatically. References in views/content are not updated.</p>
+      <p class="err" x-show="renameErr" x-text="renameErr"></p>
+      <div class="row">
+        <button type="button" class="primary" @click="doRename()" :disabled="renaming" x-text="renaming ? 'Renaming…' : 'Rename'"></button>
+        <button type="button" class="ghost" @click="closeRename()">Cancel</button>
       </div>
     </div>
   </div>

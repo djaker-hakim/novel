@@ -100,6 +100,54 @@ class Media
     public static function delete(string $name): void
     {
         $name = self::sanitizeName($name);
+        $full = self::resolve($name);
+        if (!@unlink($full)) {
+            throw new HttpException(500, 'Could not delete file');
+        }
+    }
+
+    /** @return array{name:string,path:string,url:string,size:int,mtime:int,width:int|null,height:int|null,mime:string} */
+    public static function rename(string $oldName, string $newName): array
+    {
+        $oldName = self::sanitizeName($oldName);
+        $oldFull = self::resolve($oldName);
+
+        $ext = strtolower(pathinfo($oldName, PATHINFO_EXTENSION));
+        $newBase = self::sanitizeName($newName);
+        if ($newBase === '') {
+            throw new HttpException(422, 'A new file name is required');
+        }
+
+        // Allow entering name with or without extension; always keep original extension.
+        $newExt = strtolower(pathinfo($newBase, PATHINFO_EXTENSION));
+        if ($newExt !== '') {
+            if ($newExt !== $ext) {
+                throw new HttpException(422, 'File extension cannot be changed');
+            }
+            $newBase = pathinfo($newBase, PATHINFO_FILENAME);
+        }
+
+        $newFile = self::safeFilename($newBase, $ext);
+        if ($newFile === $oldName) {
+            return self::item($oldFull, $oldName);
+        }
+
+        $dir = self::dir();
+        $target = $dir . '/' . $newFile;
+        if (is_file($target)) {
+            throw new HttpException(422, 'A file with that name already exists');
+        }
+
+        if (!@rename($oldFull, $target)) {
+            throw new HttpException(500, 'Could not rename file');
+        }
+        @chmod($target, 0644);
+
+        return self::item($target, $newFile);
+    }
+
+    private static function resolve(string $name): string
+    {
         if ($name === '') {
             throw new HttpException(422, 'Invalid file name');
         }
@@ -111,9 +159,23 @@ class Media
         if (!is_file($full)) {
             throw new HttpException(404, 'File not found');
         }
-        if (!@unlink($full)) {
-            throw new HttpException(500, 'Could not delete file');
-        }
+        return $full;
+    }
+
+    /** @return array{name:string,path:string,url:string,size:int,mtime:int,width:int|null,height:int|null,mime:string} */
+    private static function item(string $full, string $name): array
+    {
+        $info = @getimagesize($full);
+        return [
+            'name'   => $name,
+            'path'   => 'media/' . $name,
+            'url'    => url('media/' . $name),
+            'size'   => (int) (@filesize($full) ?: 0),
+            'mtime'  => (int) (@filemtime($full) ?: 0),
+            'width'  => $info ? (int) $info[0] : null,
+            'height' => $info ? (int) $info[1] : null,
+            'mime'   => (string) (@mime_content_type($full) ?: ''),
+        ];
     }
 
     public static function sanitizeName(string $name): string

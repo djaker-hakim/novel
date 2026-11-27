@@ -11,7 +11,7 @@ Orientation file for an AI/code agent with no prior context. Read this first; it
 - Content and source files remain flat files (`lang/`, `views/`, `public/`); structured records (pages, users) are stored in a SQLite database via JMM (`djaker-hakim/jmm`).
 - Composer manages autoloading and dependencies; there is no asset build step.
 - Three admin editors: translations, visual view fields, and raw code.
-- Roles: `designer` (everything) and `editor` (translations only). Designers pass every role check in `Auth::hasRole()`.
+- Roles: `admin` (everything), `designer` (everything except users and settings), `editor` (translations, dashboard, media, page editor, view site). Admins pass every role check in `Auth::hasRole()`.
 - Languages come from `config.php`: `en`, `fr`, `ar`; `ar` is RTL; default is `en`.
 
 Core files:
@@ -47,7 +47,7 @@ core/
     AgentController.php   AI Mode chat/status/reset API and page.
     PreviewData.php       Sample variables for previewing each view.
     ViewEditorController.php  Visual field-value editor; hardcodes field content into view source without touching translations or data-* keys.
-    ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
+    ViewSourceController.php  Shared read/render/analysis for the page and code editors. Never writes source.
   EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
   I18n/Lang.php         Translations, RTL, placeholders, PHP-array cache.
@@ -126,10 +126,10 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | Method | Path | Purpose |
 |---|---|---|
 | GET, POST | `/admin/login` | Login form / submit |
-| GET, POST | `/admin/setup` | Create first designer |
+| GET, POST | `/admin/setup` | Create first admin |
 | POST | `/admin/logout` | Logout |
 
-### `/admin` group — `auth`, `role:editor|designer`
+### `/admin` group — `auth`, `role:admin|designer|editor`
 | Method | Path | Controller |
 |---|---|---|
 | GET | `/admin` | `AdminController::index` dashboard |
@@ -145,13 +145,19 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/lang/{lang}/sync` | `LangEditorController::sync` (manual import from views/code keys) |
 | GET | `/admin/profile` | `ProfileController::index` |
 | POST | `/admin/api/profile/save` | `ProfileController::save` |
+| POST | `/admin/api/prefs` | `EditorPreferencesController::save` (session-backed editor UI state) |
+| GET | `/admin/views` | `ViewEditorController::index` |
+| GET | `/admin/api/views/show` | fields + values + preview HTML only |
+| POST | `/admin/api/views/field` | hardcode field content |
+| POST | `/admin/api/views/button` | hardcode button inner text |
+| POST | `/admin/api/views/link` | hardcode link text and href |
+| GET | `/admin/media` | `MediaController::index` |
+| GET | `/admin/api/media` | `MediaController::list` |
+| POST | `/admin/api/media/upload` | `MediaController::upload` |
+| POST | `/admin/api/media/delete` | `MediaController::delete` |
+| POST | `/admin/api/media/rename` | `MediaController::rename` |
 
-### `/admin` group — `auth`, `role:designer` (shared editor state)
-| Method | Path | Controller |
-|---|---|---|
-| POST | `/admin/api/prefs` | `EditorPreferencesController::save` |
-
-### `/admin` group — `auth`, `role:designer` (code)
+### `/admin` group — `auth`, `role:admin|designer` (code)
 | Method | Path | Controller |
 |---|---|---|
 | GET | `/admin/code` | `CodeEditorController::index` |
@@ -166,15 +172,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/code/restore` | restore a backup |
 | GET | `/admin/code/preview` | saved view as visitor sees it; no UI link |
 
-### `/admin` group — `auth`, `role:designer` (views)
-| Method | Path | Controller |
-|---|---|---|
-| GET | `/admin/views` | `ViewEditorController::index` |
-| GET | `/admin/api/views/show` | fields + values + preview HTML only |
-| POST | `/admin/api/views/button` | hardcode button inner text |
-| POST | `/admin/api/views/link` | hardcode link text and href |
-
-### `/admin` group — `auth`, `role:designer` (pages)
+### `/admin` group — `auth`, `role:admin|designer` (pages)
 | Method | Path | Controller |
 |---|---|---|
 | GET | `/admin/pages` | `PagesController::index` |
@@ -183,7 +181,15 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/pages/save` | `PagesController::save` |
 | POST | `/admin/api/pages/delete` | `PagesController::delete` |
 
-### `/admin` group — `auth`, `role:designer` (users)
+### `/admin` group — `auth`, `role:admin|designer` (AI Mode)
+| Method | Path | Controller |
+|---|---|---|
+| GET | `/admin/ai` | `AgentController::index` |
+| GET | `/admin/api/ai/status` | `AgentController::status` |
+| POST | `/admin/api/ai/chat` | `AgentController::chat` |
+| POST | `/admin/api/ai/reset` | `AgentController::reset` |
+
+### `/admin` group — `auth`, `role:admin` (users)
 | Method | Path | Controller |
 |---|---|---|
 | GET | `/admin/users` | `UsersController::index` |
@@ -192,27 +198,11 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/users/save` | `UsersController::save` |
 | POST | `/admin/api/users/delete` | `UsersController::delete` |
 
-### `/admin` group — `auth`, `role:designer` (media)
-| Method | Path | Controller |
-|---|---|---|
-| GET | `/admin/media` | `MediaController::index` |
-| GET | `/admin/api/media` | `MediaController::list` |
-| POST | `/admin/api/media/upload` | `MediaController::upload` |
-| POST | `/admin/api/media/delete` | `MediaController::delete` |
-
-### `/admin` group — `auth`, `role:designer` (settings)
+### `/admin` group — `auth`, `role:admin` (settings)
 | Method | Path | Controller |
 |---|---|---|
 | GET | `/admin/settings` | `SettingsController::index` |
 | POST | `/admin/api/settings/save` | `SettingsController::save` |
-
-### `/admin` group — `auth`, `role:designer` (AI Mode)
-| Method | Path | Controller |
-|---|---|---|
-| GET | `/admin/ai` | `AgentController::index` |
-| GET | `/admin/api/ai/status` | `AgentController::status` |
-| POST | `/admin/api/ai/chat` | `AgentController::chat` |
-| POST | `/admin/api/ai/reset` | `AgentController::reset` |
 
 ### Public site
 | Method | Path |
@@ -251,7 +241,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 ### Users
 - Stored in the JMM SQLite DB (`database/novel.sqlite`, `users` table) as UUID-keyed records with body fields: `username`, `email`, `password` (hashed), `role`, `created_at`, `updated_at`. Legacy `storage/users.json` is imported once if present.
-- First account is created via `/admin/setup` and is a designer.
+- First account is created via `/admin/setup` and is an admin.
 - Passwords use `password_hash`; login uses a dummy hash for timing equalization.
 - 8 failed attempts per IP per 15 minutes are throttled via `storage/cache/login-<hash>.json`.
 
@@ -313,7 +303,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 ## 7. Editors
 
 ### Shared editor state
-- Both designer editors keep the selected page in the URL as `?page=<name>` via `CMS_initialEditorPage()` / `CMS_editorState()` in `public/assets/admin/src/00-core.js`. A valid URL param wins; otherwise the session fallback is used, then the first page. `?view=` is accepted as a legacy fallback.
+- The page and code editors keep the selected page in the URL as `?page=<name>` via `CMS_initialEditorPage()` / `CMS_editorState()` in `public/assets/admin/src/00-core.js`. A valid URL param wins; otherwise the session fallback is used, then the first page. `?view=` is accepted as a legacy fallback.
 - Toolbar state (preview width, RTL, panel, active code tab) is saved through `POST /admin/api/prefs` into `$_SESSION['editor_prefs']`. Values are whitelisted by `EditorPreferences::clean()`; only view names from `ViewScanner::viewNames()` are accepted.
 - `?page=` is updated with `history.replaceState()`, so it always points at the current page without adding browser history entries. Unsaved source/text is never stored in the URL or session.
 
@@ -326,7 +316,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - Renaming a key only changes the selected language file; views are not rewritten.
 
 ### `/admin/views` — visual page editor
-- Designer-only. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` in `src/40-view-editor.js`, `CMS_fieldModal()` in `src/20-field-modal.js`, `CMS_previewPane()` in `src/10-preview.js`.
+- Available to all admin roles. Files: `ViewEditorController.php`, `core/views/view_editor.php`, `viewEditor()` in `src/40-view-editor.js`, `CMS_fieldModal()` in `src/20-field-modal.js`, `CMS_previewPane()` in `src/10-preview.js`.
 - `GET /admin/api/views/show` returns **only**:
   - `name`, `fields`, `values`, `byPos`, `html`.
 - It never returns source, tags or backups; its only source writes replace button text and link text/href.
@@ -345,7 +335,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - Field saves hardcode literal content into the view source via `POST /admin/api/views/field` (and keep `data-*` key attributes unchanged). They do not write translation files.
 
 ### `/admin/code` — raw source editor
-- Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `src/50-code-editor.js`.
+- Admin and designer only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `src/50-code-editor.js`.
 - No preview section and no side panel in the UI. Backups/restore endpoints remain, but their UI was removed.
 - Uses the same `.editor-bar` toolbar as the page editor: labelled page picker plus an icon save button whose label follows the active tab.
 - `read` returns:
@@ -372,7 +362,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 ## 8. CMS pages (backend)
 
-Dynamic CMS pages with a designer-only admin screen and backend API. Page views/assets are edited in the Code editor; page scripts live in `controllers/pages/`.
+Dynamic CMS pages with an admin/designer admin screen and backend API. Page views/assets are edited in the Code editor; page scripts live in `controllers/pages/`.
 
 ### Files
 - `core/Pages/PageStore.php` — validates/normalizes page metadata, persists `storage/pages.json`, matches requests.
@@ -405,7 +395,7 @@ Scripts live in `PAGE_SCRIPTS_DIR` and are resolved from stored `handler` paths 
 - `Closure(Request $request, array $page): array|Response` — invoked, then handled as above.
 
 ### API / UI
-Designer-only, CSRF-protected, JSON:
+Admin/designer-only, CSRF-protected, JSON:
 - `GET /admin/pages` — Pages admin screen.
 - `GET /admin/api/pages` — list pages.
 - `GET /admin/api/pages/show?id=...` — one page plus `handler_code` and `view_exists`.
@@ -490,7 +480,7 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 
 ## 12. Rules for agents
 
-1. Preserve role separation: editors may edit translations only; designers may use both editors. Keep designer-only routes under the designer group in `core/routes/routes.php`.
+1. Preserve role separation: `admin` has full access; `designer` has everything except users and settings; `editor` has translations, dashboard, media, page editor, and view site. Keep route groups in `core/routes/routes.php` aligned with that matrix, and remember `Auth::hasRole()` treats admins as superusers.
 2. Never expose raw view source through `/admin/views` or its API.
 3. Keep `Validator::rules()` as the single definition of editable fields; update docs/tests when it changes.
 4. All editor writes must go through `Store` (locking + backups + atomic rename) and value writes through `Sanitizer`.

@@ -85,6 +85,18 @@ class MediaController
         ]);
     }
 
+    public function rename(Request $r): Response
+    {
+        $name = trim((string) $r->input('name', ''));
+        $newName = trim((string) $r->input('new_name', ''));
+        if ($name === '' || $newName === '') {
+            throw new HttpException(422, 'File name and new name are required');
+        }
+
+        $item = Media::rename($name, $newName);
+        return Response::json(['ok' => true, 'item' => $item, 'old_name' => Media::sanitizeName($name)]);
+    }
+
     /** @return array<int,array<string,mixed>> */
     private function filesFromRequest(Request $r): array
     {

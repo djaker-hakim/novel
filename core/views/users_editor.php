@@ -3,7 +3,7 @@
   <div class="page-head">
     <div>
       <h1>Users</h1>
-      <p class="hint">Manage admin accounts. Designers have full access; editors can edit translations only.</p>
+      <p class="hint">Manage admin accounts. Admins have full access; designers can manage content but not users or settings; editors can edit translations, media, and page content.</p>
     </div>
     <button type="button" class="primary" @click="openCreate()">+ New user</button>
   </div>
@@ -12,6 +12,7 @@
     <input type="search" placeholder="Search username, email, role…" x-model="q" @input="page = 1">
     <select x-model="roleFilter" @change="page = 1">
       <option value="all">All roles</option>
+      <option value="admin">Admin</option>
       <option value="designer">Designer</option>
       <option value="editor">Editor</option>
     </select>
@@ -43,7 +44,7 @@
             </td>
             <td><span x-text="u.email || '—'"></span></td>
             <td>
-              <span class="status-pill" :class="u.role === 'designer' ? 'is-on' : 'is-off'" x-text="u.role"></span>
+              <span class="status-pill" :class="u.role === 'admin' ? 'is-admin' : (u.role === 'designer' ? 'is-on' : 'is-off')" x-text="u.role"></span>
             </td>
             <td><span class="cell-sub" x-text="fmtDate(u.updated_at || u.created_at)"></span></td>
             <td class="actions">
@@ -80,6 +81,7 @@
 
       <label>Role
         <select x-model="form.role">
+          <option value="admin">Admin</option>
           <option value="designer">Designer</option>
           <option value="editor">Editor</option>
         </select>

@@ -10,7 +10,7 @@ use Novel\Core\Sanitizer;
 use Novel\Core\Store;
 use Novel\Core\Validator;
 use Novel\Core\View;
-use Novel\Core\ViewScanner;/** Usage: 'role:designer' or 'role:editor|designer'. Designers pass every role check. */
+/** Usage: 'role:admin' or 'role:admin|designer|editor'. Admins pass every role check. */
 class RoleMiddleware
 {
     public function handle(Request $request, callable $next, array $args = []): Response
