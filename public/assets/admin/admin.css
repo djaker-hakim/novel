@@ -10,6 +10,7 @@ button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 button.danger{color:var(--bad)}
 button.ghost{background:transparent}
+.back-btn{display:inline-flex;align-items:center;gap:.45rem;text-decoration:none;padding:.45rem .75rem}
 button.link{border:0;background:none;padding:0;color:var(--brand);text-decoration:underline}
 button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 input,select,textarea{padding:.45rem .6rem;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
@@ -81,8 +82,9 @@ label.inline{display:flex;align-items:center;gap:.4rem}
 .field-modal .chip{padding:.25rem .6rem;border-radius:99px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font:12px ui-monospace,Menlo,Consolas,monospace}
 .field-modal .kind{padding:.25rem .6rem;border-radius:99px;background:#f1f5f9;color:var(--muted);font-size:.78rem;text-transform:capitalize}
 .field-modal .field-form label{font-weight:600;font-size:.85rem;margin-bottom:.45rem}
-.field-modal .field-form input:not([type=checkbox]):not([type=file]){width:100%;padding:.65rem .75rem;border-radius:10px;transition:border-color .15s,box-shadow .15s}
-.field-modal .field-form input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.13)}
+.field-modal .field-form input:not([type=checkbox]):not([type=file]),.field-modal .field-form textarea,.field-modal .field-form select{width:100%;padding:.65rem .75rem;border:1px solid #cbd5e1;border-radius:10px;transition:border-color .15s,box-shadow .15s;font:inherit;background:#fff}
+.field-modal .field-form textarea{resize:vertical;min-height:140px}
+.field-modal .field-form input:focus,.field-modal .field-form textarea:focus,.field-modal .field-form select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.13)}
 .field-modal .field-form input[type=file]{font-size:.85rem}
 .field-modal .image-preview{display:grid;place-items:center;min-height:130px;margin-bottom:.9rem;padding:.75rem;border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc}
 .field-modal .preview-img{max-width:100%;max-height:180px;border-radius:10px;box-shadow:0 4px 16px rgba(15,23,42,.12)}

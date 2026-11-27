@@ -13,16 +13,14 @@ window.CMS_fieldModal = function () {
 
     openFieldModal(list) {
       if (!list || !list.length) return this.flash('No editable fields on this element', 'warning');
-      this.modalFields = list.map((f) => ({
-        attr: f.attr,
-        key: f.key,
-        kind: f.kind || (this.rules[f.attr] || {}).kind || 'text',
-        cpos: f.cpos,
-        inner: (f.attr === 'data-btn' || f.attr === 'data-href') && typeof this.fieldText === 'function'
-          ? this.fieldText(f)
-          : '',
-        href: f.attr === 'data-href' && typeof this.fieldHref === 'function' ? this.fieldHref(f) : '',
-      }));
+      this.modalFields = list.map((f) => {
+        const kind = f.kind || (this.rules[f.attr] || {}).kind || 'text';
+        const inner = typeof this.fieldText === 'function' ? this.fieldText(f) : '';
+        const html = typeof this.fieldHtml === 'function' ? this.fieldHtml(f) : inner;
+        const src = typeof this.fieldSrc === 'function' ? this.fieldSrc(f) : '';
+        const href = typeof this.fieldHref === 'function' ? this.fieldHref(f) : '';
+        return { attr: f.attr, key: f.key, kind, cpos: f.cpos, inner, html, src, href };
+      });
       this.modalIndex = 0;
       this.modalErr = '';
       this.mediaPickerOpen = false;
@@ -41,12 +39,16 @@ window.CMS_fieldModal = function () {
       this.mediaError = '';
       this.mediaQuery = '';
       if (f.attr === 'data-btn') {
-        this.modalValue = f.inner || f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
       } else if (f.attr === 'data-href') {
-        this.modalValue = f.inner || f.key;
-        this.modalHref = f.href || f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
+        this.modalHref = f.href || '';
+      } else if (f.kind === 'image') {
+        this.modalValue = f.src || (saved !== undefined && saved !== '' ? saved : '');
+      } else if (f.kind === 'rich' || f.kind === 'text') {
+        this.modalValue = f.html || f.inner || (saved !== undefined && saved !== '' ? saved : '');
       } else {
-        this.modalValue = saved !== undefined && saved !== '' ? saved : f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
       }
       if (f.kind === 'rich' || f.kind === 'text') this.$nextTick(() => this.mountModalQuill());
     },
@@ -69,17 +71,14 @@ window.CMS_fieldModal = function () {
       const value = useQuill && quill ? quill.root.innerHTML : this.modalValue;
       this.modalSaving = true;
       this.modalErr = '';
-      let r;
-      if (f.attr === 'data-btn') {
-        r = await CMS_api('api/views/button', { name: this.name, cpos: f.cpos, value });
-      } else if (f.attr === 'data-href') {
-        r = await CMS_api('api/views/link', { name: this.name, cpos: f.cpos, text: this.modalValue, href: this.modalHref });
-      } else {
-        r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      const payload = { name: this.name, cpos: f.cpos, value };
+      if (f.attr === 'data-href') {
+        payload.value = this.modalValue;
+        payload.href = this.modalHref;
       }
+      const r = await CMS_api('api/views/field', payload);
       this.modalSaving = false;
       if (!r.ok) { this.modalErr = r.error; return; }
-      if (f.attr !== 'data-btn' && f.attr !== 'data-href') this.values[f.key] = value;
       this.flash('Saved', 'success');
       if (this.afterFieldSave) await this.afterFieldSave();
     },
@@ -179,16 +178,21 @@ window.CMS_fieldModal = function () {
       const file = ev.target.files[0];
       if (!file) return;
       const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch(`${CMS.base}/admin/api/upload`, {
+      fd.append('files[]', file);
+      this.mediaError = '';
+      const res = await fetch(`${CMS.base}/admin/api/media/upload`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
         body: fd,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
-      this.modalValue = data.path;
-      this._mediaLoaded = false;
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!res.ok && !items.length) { this.modalErr = data.error || 'Upload failed'; return; }
+      if (items[0] && items[0].path) {
+        this.modalValue = items[0].path;
+        this._mediaLoaded = false;
+      }
+      if (!res.ok) this.modalErr = data.error || 'Upload failed';
     },
   };
 };

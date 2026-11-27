@@ -168,7 +168,7 @@ class ToolRegistry
             ],
             [
                 'name' => 'set_translation',
-                'description' => 'Create or update a translation key in a language file. Use for editable field values and page copy.',
+                'description' => 'Create or update a translation key/value in a language file. Values are plain strings (textarea/JSON content).',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -183,7 +183,7 @@ class ToolRegistry
             ],
             [
                 'name' => 'sync_translations',
-                'description' => 'Sync missing translation keys used by views/controllers into all language files.',
+                'description' => 'Import missing translation keys found in views/controllers into all language files.',
                 'parameters' => ['type' => 'object', 'properties' => (object)[], 'additionalProperties' => false],
             ],
         ];
@@ -401,7 +401,7 @@ class ToolRegistry
         if ($key === '' || mb_strlen($key) > 500 || preg_match('/[\r\n]/', $key)) {
             throw new HttpException(422, 'Invalid translation key');
         }
-        $value = Sanitizer::html((string) ($args['value'] ?? ''));
+        $value = (string) ($args['value'] ?? '');
         if ($value !== '') {
             $missing = array_diff(Lang::placeholders($key), Lang::placeholders($value));
             if ($missing) {

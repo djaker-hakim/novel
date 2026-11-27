@@ -38,14 +38,14 @@ core/
     AuthController.php    Admin login/setup/logout.
     CodeEditorController.php  Raw view source, page script, CSS/JS tabs, validation, backups, restore.
     EditorPreferencesController.php  Saves whitelisted editor UI state into the session.
-    LangEditorController.php  Translation JSON CRUD, sync, image upload.
+    LangEditorController.php  Translation language-file CRUD and key/value CRUD; manual key import from views/code.
     PagesController.php   Pages admin screen + backend CRUD API.
     UsersController.php   Users admin screen + backend CRUD API.
     MediaController.php   Media library admin screen + upload/delete/list API.
     SettingsController.php  App settings admin screen + save API.
     AgentController.php   AI Mode chat/status/reset API and page.
     PreviewData.php       Sample variables for previewing each view.
-    ViewEditorController.php  Visual field-value editor; rewrites button text and link text/href.
+    ViewEditorController.php  Visual field-value editor; hardcodes field content into view source without touching translations or data-* keys.
     ViewSourceController.php  Shared read/render/analysis for both designer editors. Never writes source.
   EditorPreferences.php Whitelisted per-session editor UI state (views/code).
   Http/                 Request, Response, Router, HttpException.
@@ -134,12 +134,14 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | GET | `/admin` | `AdminController::index` dashboard |
 | GET | `/admin/lang` | `LangEditorController::index` |
 | GET | `/admin/lang/{lang}` | `LangEditorController::show` |
-| GET | `/admin/api/lang/{lang}` | `list` |
-| POST | `/admin/api/lang/{lang}/save` | `save` |
-| POST | `/admin/api/lang/{lang}/delete` | `delete` |
-| POST | `/admin/api/lang/{lang}/sync` | `sync` from view keys |
-| GET | `/admin/api/fields` | all declared fields |
-| POST | `/admin/api/upload` | image upload |
+| POST | `/admin/api/lang-file/create` | `LangEditorController::create` |
+| POST | `/admin/api/lang-file/delete` | `LangEditorController::deleteFile` |
+| GET | `/admin/api/lang/{lang}` | `LangEditorController::list` |
+| GET | `/admin/api/lang/{lang}/export` | `LangEditorController::export` (JSON download) |
+| POST | `/admin/api/lang/{lang}/import` | `LangEditorController::import` (merge JSON into existing lang) |
+| POST | `/admin/api/lang/{lang}/save` | `LangEditorController::save` |
+| POST | `/admin/api/lang/{lang}/delete` | `LangEditorController::delete` |
+| POST | `/admin/api/lang/{lang}/sync` | `LangEditorController::sync` (manual import from views/code keys) |
 
 ### `/admin` group — `auth`, `role:designer` (shared editor state)
 | Method | Path | Controller |
@@ -294,7 +296,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 - `ViewScanner::instrument()` adds `data-cms-pos="view@utf16offset"` for click-to-edit previews. **Offsets are UTF-16 for JavaScript, not byte offsets.**
 - `Sanitizer::plain()` escapes; `Sanitizer::html()` keeps a small whitelist (`p br b strong i em u a ul ol li h2 h3 blockquote`), strips attributes, allows only `http/https/mailto/tel` links and adds `rel="noopener noreferrer"`.
 - Quill 2 bullet lists (`<ol data-list="bullet">`) are normalized to `<ul>` by the sanitizer.
-- All editor value saves go through `Sanitizer::html()` in `LangEditorController::save()`.
+- Translation values are stored as key/value strings in `lang/<code>.json`; the lang editor saves them through `LangEditorController::save()`.
 
 ### Adding a new editable field
 1. Add the rule in `core/View/Validator.php` (`label`, `kind`, `allow`).
@@ -314,9 +316,10 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 
 ### `/admin/lang` — translations
 - Controllers/views: `LangEditorController.php`, `core/views/lang_editor.php`.
-- JS: `langEditor()` in `public/assets/admin/src/30-lang-editor.js`.
-- Endpoints: list (paged, searchable), save, delete, sync from views, upload image.
-- Rich fields use a single Quill instance kept outside Alpine's reactive state.
+- JS: `langFiles()` and `langEditor()` in `public/assets/admin/src/30-lang-editor.js`.
+- Language files: create/delete language JSON files and register/unregister them in `storage/app.json` (`langs`).
+- Key/value editor: paged, searchable, simple key + textarea value CRUD. Back button returns to the language file list.
+- "Import keys from views" is manual; it adds missing keys found by `ViewScanner::allKeys()` to all language files (default gets key, others get empty string).
 - Renaming a key only changes the selected language file; views are not rewritten.
 
 ### `/admin/views` — visual page editor
@@ -336,7 +339,7 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
   - No Prev / `1 / 1` / Next pagination in the modal.
   - The shared `.editor-bar` toolbar groups the page picker, preview size/RTL controls and actions. The 375 / 768 / Full media buttons, RTL and Panel all show an `.active` state (and `aria-pressed`); a custom width from dragging shows a `px` badge.
   - `Panel` toggles the right sidebar (`sideOpen`, restored from session prefs, default `false`); its label and tooltip switch between "Show editable fields" and "Hide editable fields".
-  - `Save page` loops translation-backed fields and POSTs `api/lang/{lang}/save` with `{ key, oldKey: key, value }`. `data-btn` and `data-href` are hardcoded from their modals, so they are skipped here.
+  - Field saves hardcode literal content into the view source via `POST /admin/api/views/field` (and keep `data-*` key attributes unchanged). They do not write translation files.
 
 ### `/admin/code` — raw source editor
 - Designer-only. Files: `CodeEditorController.php`, `core/views/code_editor.php`, `codeEditor()` in `src/50-code-editor.js`.

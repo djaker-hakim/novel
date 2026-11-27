@@ -26,12 +26,14 @@ $router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) 
     $r->get('', [AdminController::class, 'index']);
     $r->get('/lang', [LangEditorController::class, 'index']);
     $r->get('/lang/{lang}', [LangEditorController::class, 'show']);
+    $r->post('/api/lang-file/create', [LangEditorController::class, 'create']);
+    $r->post('/api/lang-file/delete', [LangEditorController::class, 'deleteFile']);
     $r->get('/api/lang/{lang}', [LangEditorController::class, 'list']);
+    $r->get('/api/lang/{lang}/export', [LangEditorController::class, 'export']);
+    $r->post('/api/lang/{lang}/import', [LangEditorController::class, 'import']);
     $r->post('/api/lang/{lang}/save', [LangEditorController::class, 'save']);
     $r->post('/api/lang/{lang}/delete', [LangEditorController::class, 'delete']);
     $r->post('/api/lang/{lang}/sync', [LangEditorController::class, 'sync']);
-    $r->get('/api/fields', [LangEditorController::class, 'fields']);
-    $r->post('/api/upload', [LangEditorController::class, 'upload']);
 });
 
 // shared editor preferences: designers only (session-backed UI state)
@@ -58,6 +60,7 @@ $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
 $router->group('/admin', ['auth', 'role:designer'], function (Router $r) {
     $r->get('/views', [ViewEditorController::class, 'index']);
     $r->get('/api/views/show', [ViewEditorController::class, 'show']);
+    $r->post('/api/views/field', [ViewEditorController::class, 'saveField']);
     $r->post('/api/views/button', [ViewEditorController::class, 'saveButton']);
     $r->post('/api/views/link', [ViewEditorController::class, 'saveLink']);
 });

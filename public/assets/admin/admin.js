@@ -188,16 +188,14 @@ window.CMS_fieldModal = function () {
 
     openFieldModal(list) {
       if (!list || !list.length) return this.flash('No editable fields on this element', 'warning');
-      this.modalFields = list.map((f) => ({
-        attr: f.attr,
-        key: f.key,
-        kind: f.kind || (this.rules[f.attr] || {}).kind || 'text',
-        cpos: f.cpos,
-        inner: (f.attr === 'data-btn' || f.attr === 'data-href') && typeof this.fieldText === 'function'
-          ? this.fieldText(f)
-          : '',
-        href: f.attr === 'data-href' && typeof this.fieldHref === 'function' ? this.fieldHref(f) : '',
-      }));
+      this.modalFields = list.map((f) => {
+        const kind = f.kind || (this.rules[f.attr] || {}).kind || 'text';
+        const inner = typeof this.fieldText === 'function' ? this.fieldText(f) : '';
+        const html = typeof this.fieldHtml === 'function' ? this.fieldHtml(f) : inner;
+        const src = typeof this.fieldSrc === 'function' ? this.fieldSrc(f) : '';
+        const href = typeof this.fieldHref === 'function' ? this.fieldHref(f) : '';
+        return { attr: f.attr, key: f.key, kind, cpos: f.cpos, inner, html, src, href };
+      });
       this.modalIndex = 0;
       this.modalErr = '';
       this.mediaPickerOpen = false;
@@ -216,12 +214,16 @@ window.CMS_fieldModal = function () {
       this.mediaError = '';
       this.mediaQuery = '';
       if (f.attr === 'data-btn') {
-        this.modalValue = f.inner || f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
       } else if (f.attr === 'data-href') {
-        this.modalValue = f.inner || f.key;
-        this.modalHref = f.href || f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
+        this.modalHref = f.href || '';
+      } else if (f.kind === 'image') {
+        this.modalValue = f.src || (saved !== undefined && saved !== '' ? saved : '');
+      } else if (f.kind === 'rich' || f.kind === 'text') {
+        this.modalValue = f.html || f.inner || (saved !== undefined && saved !== '' ? saved : '');
       } else {
-        this.modalValue = saved !== undefined && saved !== '' ? saved : f.key;
+        this.modalValue = f.inner || (saved !== undefined && saved !== '' ? saved : f.key);
       }
       if (f.kind === 'rich' || f.kind === 'text') this.$nextTick(() => this.mountModalQuill());
     },
@@ -244,17 +246,14 @@ window.CMS_fieldModal = function () {
       const value = useQuill && quill ? quill.root.innerHTML : this.modalValue;
       this.modalSaving = true;
       this.modalErr = '';
-      let r;
-      if (f.attr === 'data-btn') {
-        r = await CMS_api('api/views/button', { name: this.name, cpos: f.cpos, value });
-      } else if (f.attr === 'data-href') {
-        r = await CMS_api('api/views/link', { name: this.name, cpos: f.cpos, text: this.modalValue, href: this.modalHref });
-      } else {
-        r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
+      const payload = { name: this.name, cpos: f.cpos, value };
+      if (f.attr === 'data-href') {
+        payload.value = this.modalValue;
+        payload.href = this.modalHref;
       }
+      const r = await CMS_api('api/views/field', payload);
       this.modalSaving = false;
       if (!r.ok) { this.modalErr = r.error; return; }
-      if (f.attr !== 'data-btn' && f.attr !== 'data-href') this.values[f.key] = value;
       this.flash('Saved', 'success');
       if (this.afterFieldSave) await this.afterFieldSave();
     },
@@ -354,43 +353,127 @@ window.CMS_fieldModal = function () {
       const file = ev.target.files[0];
       if (!file) return;
       const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch(`${CMS.base}/admin/api/upload`, {
+      fd.append('files[]', file);
+      this.mediaError = '';
+      const res = await fetch(`${CMS.base}/admin/api/media/upload`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
         body: fd,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { this.modalErr = data.error || 'Upload failed'; return; }
-      this.modalValue = data.path;
-      this._mediaLoaded = false;
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!res.ok && !items.length) { this.modalErr = data.error || 'Upload failed'; return; }
+      if (items[0] && items[0].path) {
+        this.modalValue = items[0].path;
+        this._mediaLoaded = false;
+      }
+      if (!res.ok) this.modalErr = data.error || 'Upload failed';
     },
   };
 };
 
-// ------------------------------------------------------------ translations
-window.langEditor = function (cfg) {
-  let quill = null; // kept out of Alpine's reactive state
+// ------------------------------------------------------------ translation files
+window.langFiles = function (cfg) {
+  const files = Array.isArray(cfg.files) ? cfg.files.slice() : [];
+  return {
+    files,
+    defaultLang: cfg.default || 'en',
+    code: '',
+    saving: false,
+    createOpen: false,
+    createErr: '',
+    importLang: files[0] ? files[0].code : (cfg.default || 'en'),
+    importing: false,
+    importOpen: false,
+    importErr: '',
+    ...CMS_flash(),
 
+    openCreate() {
+      this.createErr = '';
+      this.code = '';
+      this.createOpen = true;
+    },
+
+    openImport() {
+      this.importErr = '';
+      if (!this.importLang && this.files[0]) this.importLang = this.files[0].code;
+      this.importOpen = true;
+    },
+
+    async create() {
+      const code = (this.code || '').trim();
+      if (!code) { this.createErr = 'Language code is required'; return; }
+      this.saving = true;
+      this.createErr = '';
+      const r = await CMS_api('api/lang-file/create', { code });
+      this.saving = false;
+      if (!r.ok) { this.createErr = r.error || 'Could not create language file'; return; }
+      this.createOpen = false;
+      this.flash('Language file created', 'success');
+      location.href = CMS.base + '/admin/lang/' + encodeURIComponent(r.code || code);
+    },
+
+    async remove(f) {
+      if (!f || f.code === this.defaultLang) return;
+      if (!confirm(`Delete language "${f.code}"? This removes its translation file.`)) return;
+      const r = await CMS_api('api/lang-file/delete', { code: f.code });
+      if (!r.ok) return this.flash(r.error, 'danger');
+      this.files = this.files.filter((x) => x.code !== f.code);
+      if (this.importLang === f.code) this.importLang = this.files[0] ? this.files[0].code : this.defaultLang;
+      this.flash('Language file deleted', 'success');
+    },
+
+    async importFile() {
+      const lang = this.importLang;
+      const input = this.$refs.importFile;
+      const file = input && input.files ? input.files[0] : null;
+      if (!lang) { this.importErr = 'Choose a language'; return; }
+      if (!file) { this.importErr = 'Choose a JSON file to import'; return; }
+      this.importing = true;
+      this.importErr = '';
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch(`${CMS.base}/admin/api/lang/${encodeURIComponent(lang)}/import`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
+          body: fd,
+        });
+        const r = await res.json().catch(() => ({}));
+        this.importing = false;
+        if (!res.ok) { this.importErr = r.error || 'Import failed'; return; }
+        if (input) input.value = '';
+        this.importOpen = false;
+        this.flash(`Imported ${r.imported || 0} keys into ${lang}`, 'success');
+      } catch (e) {
+        this.importing = false;
+        this.importErr = 'Import failed';
+      }
+    },
+  };
+};
+
+// ------------------------------------------------------------ translation editor
+window.langEditor = function (cfg) {
   return {
     lang: cfg.lang,
-    q: '', filter: '', page: 1, pages: 1, total: 0, rows: [],
+    q: '', page: 1, pages: 1, total: 0, rows: [],
     err: '', saving: false,
-    open: false, isNew: false, rich: false,
-    form: { key: '', oldKey: '', value: '', kind: 'text' },
+    open: false, isNew: false,
+    form: { key: '', oldKey: '', value: '' },
 
     ...CMS_flash(),
 
     init() { this.load(); },
 
     async load() {
-      const qs = new URLSearchParams({ q: this.q, filter: this.filter, page: this.page });
+      const qs = new URLSearchParams({ q: this.q, page: this.page });
       const r = await CMS_api(`api/lang/${this.lang}?${qs}`);
       if (!r.ok) return this.flash(r.error, 'danger');
-      this.rows = r.rows;
-      this.total = r.total;
-      this.pages = r.pages;
-      this.page = r.page;
+      this.rows = r.rows || [];
+      this.total = r.total || 0;
+      this.pages = r.pages || 1;
+      this.page = r.page || 1;
     },
 
     go(delta) {
@@ -398,45 +481,33 @@ window.langEditor = function (cfg) {
       this.load();
     },
 
-    openNew() { this.isNew = true; this.setForm({ key: '', value: '', kind: 'text' }); },
-    edit(r) { this.isNew = false; this.setForm(r); },
-
-    setForm(r) {
-      this.form = { key: r.key, oldKey: this.isNew ? '' : r.key, value: r.value || '', kind: r.kind || 'text' };
-      this.rich = !!r.rich && r.kind !== 'image';
+    openNew() {
+      this.isNew = true;
+      this.form = { key: '', oldKey: '', value: '' };
       this.err = '';
       this.open = true;
-      if (this.rich) this.$nextTick(() => this.mountQuill());
     },
 
-    toggleRich() {
-      if (this.rich) {
-        // leaving rich text: keep what Quill has as the plain value
-        if (quill) this.form.value = quill.root.innerHTML;
-        this.rich = false;
-      } else {
-        this.rich = true;
-        this.$nextTick(() => this.mountQuill());
-      }
-    },
-
-    mountQuill() {
-      if (!quill) {
-        quill = new Quill(this.$refs.quill, {
-          theme: 'snow',
-          modules: { toolbar: [['bold', 'italic', 'underline'], [{ list: 'bullet' }, { list: 'ordered' }], ['link'], ['clean']] },
-        });
-      }
-      quill.clipboard.dangerouslyPasteHTML(this.form.value || '');
+    edit(r) {
+      this.isNew = false;
+      this.form = { key: r.key || '', oldKey: r.key || '', value: r.value || '' };
+      this.err = '';
+      this.open = true;
     },
 
     async save() {
       this.saving = true;
       this.err = '';
-      const value = this.rich && quill ? quill.root.innerHTML : this.form.value;
-      const r = await CMS_api(`api/lang/${this.lang}/save`, { key: this.form.key, oldKey: this.form.oldKey, value });
+      const r = await CMS_api(`api/lang/${this.lang}/save`, {
+        key: this.form.key,
+        oldKey: this.form.oldKey,
+        value: this.form.value,
+      });
       this.saving = false;
-      if (!r.ok) { this.err = r.error; return; }
+      if (!r.ok) {
+        this.err = r.error || 'Save failed';
+        return;
+      }
       this.open = false;
       this.flash('Saved', 'success');
       this.load();
@@ -450,27 +521,12 @@ window.langEditor = function (cfg) {
       this.load();
     },
 
-    async sync() {
+    async syncKeys() {
       const r = await CMS_api(`api/lang/${this.lang}/sync`, {});
       if (!r.ok) return this.flash(r.error, 'danger');
-      const added = Object.values(r.added).reduce((a, b) => a + b, 0);
-      this.flash(added ? `Added ${added} missing keys` : 'Nothing missing', added ? 'success' : 'info');
+      const added = Object.values(r.added || {}).reduce((a, b) => a + Number(b || 0), 0);
+      this.flash(added ? `Imported ${added} missing keys` : 'No missing keys found', added ? 'success' : 'info');
       this.load();
-    },
-
-    async upload(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch(`${CMS.base}/admin/api/upload`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': CMS.csrf },
-        body: fd,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { this.err = data.error || 'Upload failed'; return; }
-      this.form.value = data.path;
     },
   };
 };
@@ -518,11 +574,26 @@ window.viewEditor = function (cfg) {
       return el ? (el.textContent || '').trim() : '';
     },
 
+    fieldHtml(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      return el ? (el.innerHTML || '').trim() : '';
+    },
+
+    fieldSrc(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      if (!el) return '';
+      return el.getAttribute('src') || '';
+    },
+
     fieldHref(f) {
       const doc = this.$refs.frame && this.$refs.frame.contentDocument;
       if (!doc || !f || f.cpos === undefined) return '';
       const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
-      return el ? (el.getAttribute('href') || el.getAttribute('data-href') || '') : '';
+      return el ? (el.getAttribute('href') || '') : '';
     },
 
     async open(name) {
@@ -580,23 +651,9 @@ window.viewEditor = function (cfg) {
       frame.srcdoc = html;
     },
 
-    /** Save translation-backed values. Button/link text is hardcoded from its modal. */
+    /** Fields are hardcoded individually from the field modal. */
     async save() {
-      if (!this.fields.length) return this.flash('This page has no editable fields', 'warning');
-      this.saving = true;
-      const failed = [];
-      let saved = 0;
-      for (const f of this.fields) {
-        if (f.attr === 'data-btn' || f.attr === 'data-href') continue; // hardcoded from their modals
-        const value = (this.values && this.values[f.key]) || f.key;
-        const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
-        if (r.ok) saved++;
-        else failed.push(`${f.key}: ${r.error}`);
-      }
-      this.saving = false;
-      if (failed.length) return this.flash(failed.join(' · '), 'danger');
-      this.flash(`Saved ${saved} field${saved === 1 ? '' : 's'}`, 'success');
-      await this.open(this.name);
+      this.flash('Open a field and click Save changes to hardcode it into the view.', 'info');
     },
 
     async afterFieldSave() { await this.open(this.name); },

@@ -108,7 +108,7 @@ class AgentRunner
         $text = "You are Novel AI Mode, an assistant that builds and manages websites in Novel CMS.\n"
             . "You MUST only use the provided tools. You cannot run shell commands, read/write arbitrary files, access secrets/settings/users, or execute arbitrary code.\n"
             . "Available capabilities: list site, read/write views, create/update pages, read/write page scripts, read/write per-view CSS/JS assets, list media, set translations, sync translations.\n"
-            . "When editing views, keep editable data-* attributes valid (data-title on h1-h6, data-text on div/p, data-img on img, data-href on a, data-btn on button). Use translation keys in data-* attributes and update translations with set_translation.\n"
+            . "When editing views, keep editable data-* attributes valid (data-title on h1-h6, data-text on div/p, data-img on img, data-href on a, data-btn on button). Translation files are key/value JSON strings managed with set_translation/sync_translations.\n"
             . "When using gallery images, use list_media and set image paths like media/filename.ext.\n"
             . "Default language is {$default}; configured languages: {$langs}.\n"
             . "Be concise, report what you changed, and if a tool fails, explain the error and next step.";

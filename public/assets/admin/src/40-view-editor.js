@@ -41,11 +41,26 @@ window.viewEditor = function (cfg) {
       return el ? (el.textContent || '').trim() : '';
     },
 
+    fieldHtml(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      return el ? (el.innerHTML || '').trim() : '';
+    },
+
+    fieldSrc(f) {
+      const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+      if (!doc || !f || f.cpos === undefined) return '';
+      const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
+      if (!el) return '';
+      return el.getAttribute('src') || '';
+    },
+
     fieldHref(f) {
       const doc = this.$refs.frame && this.$refs.frame.contentDocument;
       if (!doc || !f || f.cpos === undefined) return '';
       const el = doc.querySelector('[data-cms-pos="' + this.name + '@' + f.cpos + '"]');
-      return el ? (el.getAttribute('href') || el.getAttribute('data-href') || '') : '';
+      return el ? (el.getAttribute('href') || '') : '';
     },
 
     async open(name) {
@@ -103,23 +118,9 @@ window.viewEditor = function (cfg) {
       frame.srcdoc = html;
     },
 
-    /** Save translation-backed values. Button/link text is hardcoded from its modal. */
+    /** Fields are hardcoded individually from the field modal. */
     async save() {
-      if (!this.fields.length) return this.flash('This page has no editable fields', 'warning');
-      this.saving = true;
-      const failed = [];
-      let saved = 0;
-      for (const f of this.fields) {
-        if (f.attr === 'data-btn' || f.attr === 'data-href') continue; // hardcoded from their modals
-        const value = (this.values && this.values[f.key]) || f.key;
-        const r = await CMS_api(`api/lang/${this.lang}/save`, { key: f.key, oldKey: f.key, value });
-        if (r.ok) saved++;
-        else failed.push(`${f.key}: ${r.error}`);
-      }
-      this.saving = false;
-      if (failed.length) return this.flash(failed.join(' · '), 'danger');
-      this.flash(`Saved ${saved} field${saved === 1 ? '' : 's'}`, 'success');
-      await this.open(this.name);
+      this.flash('Open a field and click Save changes to hardcode it into the view.', 'info');
     },
 
     async afterFieldSave() { await this.open(this.name); },

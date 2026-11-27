@@ -1,23 +1,21 @@
 <?php
 namespace Novel\Controllers;
-use Novel\Core\Auth;
-use Novel\Core\Csrf;
+
+use Novel\Core\AppConfig;
 use Novel\Core\HttpException;
 use Novel\Core\Lang;
 use Novel\Core\Request;
 use Novel\Core\Response;
-use Novel\Core\Sanitizer;
 use Novel\Core\Store;
-use Novel\Core\Validator;
 use Novel\Core\View;
-use Novel\Core\ViewScanner;/**
+use Novel\Core\ViewScanner;
+
+/**
  * JSON translation editor. Each language is one file (lang/<code>.json).
- * Editors can change text and images here, never the views.
+ * Editors can CRUD language files and key/value pairs.
  */
 class LangEditorController
 {
-    // image uploads are handled by Novel\Core\Media
-
     public function index(Request $r): Response
     {
         $files = [];
@@ -26,57 +24,96 @@ class LangEditorController
             $files[] = [
                 'code' => $code,
                 'count' => count($data),
-                'untranslated' => count(array_filter($data, fn($v) => trim((string) $v) === '')),
+                'default' => $code === config('default_lang'),
             ];
         }
-        return new Response(View::core('lang_editor', ['lang' => null, 'files' => $files, 'langs' => config('langs'), 'cfg' => []]));
+        return new Response(View::core('lang_editor', [
+            'lang' => null,
+            'files' => $files,
+            'langs' => config('langs'),
+            'default' => config('default_lang'),
+            'cfg' => [],
+        ]));
     }
 
     public function show(Request $r): Response
     {
         $lang = $this->lang($r);
         return new Response(View::core('lang_editor', [
-            'lang'  => $lang,
+            'lang' => $lang,
             'files' => [],
             'langs' => config('langs'),
-            'cfg'   => ['lang' => $lang, 'default' => config('default_lang')],
+            'default' => config('default_lang'),
+            'cfg' => ['lang' => $lang, 'default' => config('default_lang')],
         ]));
     }
 
-    /** One page of rows, with search and the "untranslated only" filter. */
+    /** Create a new language file and register it in app config. */
+    public function create(Request $r): Response
+    {
+        $code = trim((string) $r->input('code', ''));
+        if (!preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $code)) {
+            throw new HttpException(422, 'Invalid language code. Use e.g. fr, en, pt-BR');
+        }
+        $langs = config('langs', []);
+        if (in_array($code, $langs, true) || is_file(Lang::path($code))) {
+            throw new HttpException(422, 'This language already exists');
+        }
+        $file = Lang::path($code);
+        if (!is_dir(LANG_DIR) && !@mkdir(LANG_DIR, 0775, true) && !is_dir(LANG_DIR)) {
+            throw new HttpException(500, 'Cannot create lang directory');
+        }
+        Store::writeText($file, "{}\n", 'lang-' . $code);
+        $langs[] = $code;
+        $langs = array_values(array_unique($langs));
+        $this->saveLangs($langs);
+        Lang::forget($code);
+        return Response::json(['ok' => true, 'code' => $code]);
+    }
+
+    /** Delete a language file and unregister it from app config. */
+    public function deleteFile(Request $r): Response
+    {
+        $code = trim((string) $r->input('code', ''));
+        if (!Lang::valid($code)) {
+            throw new HttpException(404, 'Unknown language');
+        }
+        if ($code === config('default_lang')) {
+            throw new HttpException(422, 'Cannot delete the default language');
+        }
+        $file = Lang::path($code);
+        if (is_file($file)) {
+            Store::backup($file, 'lang-' . $code);
+            @unlink($file);
+        }
+        Lang::forget($code);
+        $langs = array_values(array_filter(config('langs', []), fn($l) => $l !== $code));
+        $this->saveLangs($langs);
+        return Response::json(['ok' => true]);
+    }
+
+    /** One page of key/value rows, with search. */
     public function list(Request $r): Response
     {
         $lang = $this->lang($r);
-        $def = config('default_lang');
         $data = Store::readJson(Lang::path($lang));
-        $source = Store::readJson(Lang::path($def));
-        $kinds = $this->kinds();
-        $keys = array_values(array_unique(array_merge(array_keys($source), array_keys($data))));
         $q = mb_strtolower(trim((string) $r->input('q', '')));
-        $filter = (string) $r->input('filter', '');
 
         $rows = [];
-        foreach ($keys as $key) {
-            $value = (string) ($data[$key] ?? '');
-            $untranslated = $lang !== $def && trim($value) === '';
-            if ($filter === 'untranslated' && !$untranslated) {
+        foreach ($data as $key => $value) {
+            $key = (string) $key;
+            $value = is_string($value) ? $value : (is_scalar($value) ? (string) $value : '');
+            if ($q !== '' && mb_strpos(mb_strtolower($key . ' ' . $value), $q) === false) {
                 continue;
             }
-            if ($q !== '' && mb_strpos(mb_strtolower($key . ' ' . strip_tags($value)), $q) === false) {
-                continue;
-            }
-            $kind = $kinds[$key] ?? 'text';
             $rows[] = [
                 'key' => $key,
                 'value' => $value,
-                'text' => mb_substr(trim(strip_tags(html_entity_decode($value, ENT_QUOTES, 'UTF-8'))), 0, 300),
-                'kind' => $kind,
-                'rich' => $kind === 'rich' || Sanitizer::hasMarkup($value),
-                'untranslated' => $untranslated,
+                'text' => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($value))), 0, 300),
             ];
         }
 
-        $perPage = (int) config('per_page', 25);
+        $perPage = max(1, (int) config('per_page', 25));
         $total = count($rows);
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min(max(1, (int) $r->input('page', 1)), $pages);
@@ -97,7 +134,7 @@ class LangEditorController
         if ($key === '' || mb_strlen($key) > 500 || preg_match('/[\r\n]/', $key)) {
             throw new HttpException(422, 'The key is required (one line, 500 characters at most)');
         }
-        $value = Sanitizer::html((string) $r->input('value', ''));
+        $value = (string) $r->input('value', '');
         if ($value !== '') {
             $missing = array_diff(Lang::placeholders($key), Lang::placeholders($value));
             if ($missing) {
@@ -134,11 +171,11 @@ class LangEditorController
         return Response::json(['ok' => true]);
     }
 
-    /** Add every key used in views and controllers to every language file (missing ones only). */
+    /** Manual import: add missing keys found in views/controllers to all language files. */
     public function sync(Request $r): Response
     {
         $def = config('default_lang');
-        $keys = array_values(array_unique(array_merge(ViewScanner::allKeys(), array_keys($this->kinds()))));
+        $keys = array_values(array_unique(array_filter(ViewScanner::allKeys(), fn($k) => is_string($k) && $k !== '')));
         $added = [];
         foreach (config('langs') as $lang) {
             $count = 0;
@@ -157,37 +194,81 @@ class LangEditorController
         return Response::json(['ok' => true, 'added' => $added]);
     }
 
-    /** Every data-* field in every view, with its problems. Used by the editor's overview. */
-    public function fields(Request $r): Response
+    /** Export a language file as JSON download. */
+    public function export(Request $r): Response
     {
-        $views = [];
-        foreach (ViewScanner::viewNames() as $name) {
-            $src = (string) file_get_contents(VIEWS . "/$name.php");
-            $views[] = ['name' => $name, 'fields' => ViewScanner::fields($src), 'errors' => Validator::check($src)];
+        $lang = $this->lang($r);
+        $data = Store::readJson(Lang::path($lang));
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new HttpException(500, 'Could not export language file');
         }
-        return Response::json(['views' => $views, 'kinds' => $this->kinds()]);
+        $name = preg_replace('/[^A-Za-z0-9_-]/', '_', $lang) . '.json';
+        return new Response($json . "\n", 200, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
     }
 
-    public function upload(Request $r): Response
+    /** Import a JSON file into an existing language (merge: imported keys overwrite). */
+    public function import(Request $r): Response
     {
-        $f = $r->files['file'] ?? null;
-        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        $lang = $this->lang($r);
+        $file = $r->files['file'] ?? null;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw new HttpException(422, 'Please choose a JSON file to import');
+        }
+        $size = (int) ($file['size'] ?? 0);
+        if ($size <= 0 || $size > 2 * 1024 * 1024) {
+            throw new HttpException(422, 'Import file is too large');
+        }
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        if ($tmp === '' || !is_file($tmp)) {
             throw new HttpException(422, 'Upload failed');
         }
-        $item = \Novel\Core\Media::upload($f);
-        return Response::json(['ok' => true, 'path' => $item['path'], 'url' => $item['url']]);
+        $raw = (string) file_get_contents($tmp);
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            throw new HttpException(422, 'Invalid JSON file. Expected a flat object of key/value strings.');
+        }
+
+        $incoming = [];
+        foreach ($decoded as $key => $value) {
+            if (!is_string($key)) {
+                throw new HttpException(422, 'Import keys must be strings');
+            }
+            $key = trim($key);
+            if ($key === '' || mb_strlen($key) > 500 || preg_match('/[\r\n]/', $key)) {
+                throw new HttpException(422, 'Invalid import key: ' . mb_substr((string) $key, 0, 60));
+            }
+            if (!is_string($value)) {
+                if (is_scalar($value) || $value === null) {
+                    $value = $value === null ? '' : (string) $value;
+                } else {
+                    throw new HttpException(422, 'Import values must be strings: ' . mb_substr($key, 0, 60));
+                }
+            }
+            $incoming[$key] = $value;
+        }
+
+        $count = 0;
+        Store::mutateJson(Lang::path($lang), function (array $data) use ($incoming, &$count) {
+            foreach ($incoming as $key => $value) {
+                $data[$key] = $value;
+                $count++;
+            }
+            return $data;
+        }, 'lang-' . $lang);
+        Lang::forget($lang);
+
+        return Response::json(['ok' => true, 'imported' => $count]);
     }
 
-    /** Which key is used as text, rich text, image, link or plain input, taken from the data-* attributes in the views. */
-    private function kinds(): array
+    /** @param array<int,string> $langs */
+    private function saveLangs(array $langs): void
     {
-        $out = [];
-        foreach (ViewScanner::viewNames() as $name) {
-            foreach (ViewScanner::fields((string) file_get_contents(VIEWS . "/$name.php")) as $f) {
-                $out[$f['key']] = $f['kind'];
-            }
-        }
-        return $out;
+        AppConfig::merge(['langs' => array_values($langs)]);
+        $GLOBALS['config']['langs'] = array_values($langs);
     }
 
     private function lang(Request $r): string
