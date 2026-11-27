@@ -40,6 +40,7 @@ core/
     EditorPreferencesController.php  Saves whitelisted editor UI state into the session.
     LangEditorController.php  Translation language-file CRUD and key/value CRUD; manual key import from views/code.
     PagesController.php   Pages admin screen + backend CRUD API.
+    ProfileController.php Self-service profile page for the signed-in admin user.
     UsersController.php   Users admin screen + backend CRUD API.
     MediaController.php   Media library admin screen + upload/delete/list API.
     SettingsController.php  App settings admin screen + save API.
@@ -142,6 +143,8 @@ Errors: `HttpException` becomes JSON for `/api/*` or `Accept: application/json`;
 | POST | `/admin/api/lang/{lang}/save` | `LangEditorController::save` |
 | POST | `/admin/api/lang/{lang}/delete` | `LangEditorController::delete` |
 | POST | `/admin/api/lang/{lang}/sync` | `LangEditorController::sync` (manual import from views/code keys) |
+| GET | `/admin/profile` | `ProfileController::index` |
+| POST | `/admin/api/profile/save` | `ProfileController::save` |
 
 ### `/admin` group — `auth`, `role:designer` (shared editor state)
 | Method | Path | Controller |
@@ -535,4 +538,5 @@ Before finishing a change, run PHPUnit; if admin JS sources changed, run `node c
 | Debug preview | `ViewSourceController::render()`, `View::$preview`, `PreviewData.php` |
 | Debug CMS pages | `core/Pages/PageStore.php`, `core/Pages/PageRoutes.php`, `core/Controllers/PagesController.php`, `controllers/SiteController.php::dynamic()`, `routes/web.php`, `database/novel.sqlite`, `controllers/pages/` |
 | Change app settings | `core/Controllers/SettingsController.php`, `core/views/settings_editor.php`, `public/assets/admin/src/90-settings.js`, `core/AppConfig.php`, `config.php`, `storage/app.json` |
+| Change profile/self-service account | core/Controllers/ProfileController.php, core/views/profile.php, public/assets/admin/src/75-profile.js, core/routes/routes.php, core/Auth/Auth.php |
 | Change AI Mode / agent tools | `core/Controllers/AgentController.php`, `core/Agent/*`, `core/views/ai_mode.php`, `public/assets/admin/src/100-ai-mode.js`, `storage/secrets.json` |

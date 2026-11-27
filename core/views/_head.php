@@ -60,13 +60,13 @@ $sideAttrs = static function (string $path) use ($navPath): string {
       <a href="<?= e(url('en')) ?>" class="side-link" target="_blank" rel="noopener"><span class="side-icon">↗</span><span class="side-label">View site</span></a>
     </nav>
     <div class="side-user">
-      <div class="side-user-row">
+      <a class="side-user-row" href="<?= e(url('admin/profile')) ?>">
         <span class="side-avatar"><?= e(strtoupper(substr($u['name'], 0, 1))) ?></span>
         <div class="side-user-info">
           <strong><?= e($u['name']) ?></strong>
           <small><?= e($u['role']) ?></small>
         </div>
-      </div>
+      </a>
       <form method="post" action="<?= e(url('admin/logout')) ?>"><?= csrf_field() ?><button type="submit" class="side-signout"><span class="side-icon">🚪</span><span class="side-label">Sign out</span></button></form>
     </div>
   <?php endif ?>

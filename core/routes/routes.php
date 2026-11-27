@@ -5,6 +5,7 @@ use Novel\Controllers\CodeEditorController;
 use Novel\Controllers\EditorPreferencesController;
 use Novel\Controllers\LangEditorController;
 use Novel\Controllers\PagesController;
+use Novel\Controllers\ProfileController;
 use Novel\Controllers\UsersController;
 use Novel\Controllers\MediaController;
 use Novel\Controllers\SettingsController;
@@ -34,6 +35,9 @@ $router->group('/admin', ['auth', 'role:editor|designer'], function (Router $r) 
     $r->post('/api/lang/{lang}/save', [LangEditorController::class, 'save']);
     $r->post('/api/lang/{lang}/delete', [LangEditorController::class, 'delete']);
     $r->post('/api/lang/{lang}/sync', [LangEditorController::class, 'sync']);
+
+    $r->get('/profile', [ProfileController::class, 'index']);
+    $r->post('/api/profile/save', [ProfileController::class, 'save']);
 });
 
 // shared editor preferences: designers only (session-backed UI state)
